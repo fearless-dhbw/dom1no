@@ -32,7 +32,7 @@ Requires Docker. Copy `.env.example` to `.env`, choose a `POSTGRES_PASSWORD`, th
 docker compose up --build
 ```
 
-This starts PostgreSQL 16 and the Spring Boot server on port 8080. The DUC-02 endpoints (`GET /api/players?q=`, `POST /api/friend-requests`, `GET /api/friend-requests`, `GET /api/friends`) use HTTP Basic authentication and `application/x-protobuf` bodies defined in `:shared`. With `SPRING_PROFILES_ACTIVE=dev`, demo accounts `PLAYER1` and `PLAYER2` (password `dom1no-dev`) are created. Run the integration tests (JDK 17 and Docker required) with `./gradlew build`.
+This starts PostgreSQL 16 and the Spring Boot server on port 8080. The DUC-02 endpoints (`GET /api/players?q=`, `POST /api/friend-requests`, `GET /api/friend-requests`, `GET /api/friends`) use HTTP Basic authentication and `application/x-protobuf` bodies defined in `:shared`. With `SPRING_PROFILES_ACTIVE=dev`, demo accounts `PLAYER1` and `PLAYER2` are created for local testing. Run the integration tests (JDK 17 and Docker required) with `./gradlew build`.
 
 ## Edit diagrams
 

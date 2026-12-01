@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     }
 }
 
-include(":shared", ":server")
+include(":shared", ":server", ":client")

@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: dom1no-server
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/dom1no}
+    username: ${SPRING_DATASOURCE_USERNAME:dom1no}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration

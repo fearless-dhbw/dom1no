@@ -25,6 +25,16 @@ npm run test:gherkin-demo
 
 This executes one friend-search scenario against in-memory data, not an application. The [feature README](docs/features/README.md) explains the evidence and remaining descriptive scenarios.
 
+## Run the server (DUC-02 backend)
+
+Requires Docker. Copy `.env.example` to `.env`, choose a `POSTGRES_PASSWORD`, then:
+
+```sh
+docker compose up --build
+```
+
+This starts PostgreSQL 16 and the Spring Boot server on port 8080. The DUC-02 endpoints (`GET /api/players?q=`, `POST /api/friend-requests`, `GET /api/friend-requests`, `GET /api/friends`) use HTTP Basic authentication and `application/x-protobuf` bodies defined in `:shared`. With `SPRING_PROFILES_ACTIVE=dev`, demo accounts `PLAYER1` and `PLAYER2` (password `dom1no-dev`) are created. Run the integration tests (JDK 17 and Docker required) with `./gradlew build`.
+
 ## Edit diagrams
 
 UML sources and their committed SVG renders are in [docs/diagrams](docs/diagrams/README.md). Update the `.puml` source and render the SVG together; readers do not need PlantUML installed. The [gameplay](docs/mockups/gameplay.svg) and [friends](docs/mockups/friends.svg) wireframes are themselves editable SVG sources: open them in a browser and edit them as XML or in an SVG editor. Their labeled panels are examples, not a complete match transcript.

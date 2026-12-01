@@ -5,7 +5,7 @@
     "node": "22 || 24 || >=26"
   },
   "scripts": {
-    "test:gherkin-demo": "cucumber-js docs/features/DUC-02-send-friend-request.feature --name \"Find a player by username\" --require tests/steps/friend-search.steps.js"
+    "test:duc02": "./gradlew :server:test --tests \"*FriendRequestFeatureTest\""
   },
   "devDependencies": {
     "@cucumber/cucumber": "^13.3.0"

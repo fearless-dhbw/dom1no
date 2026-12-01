@@ -1,6 +1,6 @@
 {
   "cucumber.features": ["docs/features/**/*.feature"],
-  "cucumber.glue": ["tests/steps/**/*.js"],
+  "cucumber.glue": ["server/src/test/kotlin/**/*.kt"],
   "[cucumber]": {
     "editor.quickSuggestions": {
       "other": true,

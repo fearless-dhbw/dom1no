@@ -2,7 +2,7 @@
 
 An online domino game for two or three individual players, or four players in partnerships. Players choose a configuration and wait for that match; the system never silently switches variants.
 
-This repository contains the Software Engineering I specification and design work, plus a small Cucumber editor/framework demonstration. **There is no implemented game yet.**
+This repository contains the Software Engineering I specification and design work, plus an implemented DUC-02 backend and executable Cucumber/JUnit tests for DUC-02. Full gameplay (DUC-01) and other semester goals are still in progress.
 
 ## Understand the project
 
@@ -12,18 +12,17 @@ This repository contains the Software Engineering I specification and design wor
 4. [Gherkin scenarios and IDE evidence](docs/features/README.md)
 5. [Software Architecture Document (SAD): stack, MVC/MVVM, UML and EER data model](docs/SAD.md)
 
-Only two of the five semester goals are detailed now. The [SRS open decisions](docs/SRS.md#7-open-decisions) distinguish remaining proposals from agreed behavior; implementing the application and executing its scenarios are later milestones.
+Only two of the five semester goals are detailed now. The [SRS open decisions](docs/SRS.md#7-open-decisions) distinguish remaining proposals from agreed behavior.
 
-## Run the demonstration
+## Run DUC-02 Cucumber scenarios
 
-Use Node.js 22, 24 or 26+ and npm:
+Use JDK 17+ and Docker:
 
 ```sh
-npm ci
-npm run test:gherkin-demo
+./gradlew :server:test --tests "*FriendRequestFeatureTest"
 ```
 
-This executes one friend-search scenario against in-memory data, not an application. The [feature README](docs/features/README.md) explains the evidence and remaining descriptive scenarios.
+This executes the DUC-02 Gherkin scenarios through Cucumber JVM + JUnit 5 against the actual Spring Boot implementation.
 
 ## Run the server (DUC-02 backend)
 

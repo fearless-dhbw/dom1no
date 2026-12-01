@@ -22,8 +22,18 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
+    testImplementation("io.cucumber:cucumber-java:7.31.0")
+    testImplementation("io.cucumber:cucumber-spring:7.31.0")
+    testImplementation("io.cucumber:cucumber-junit-platform-engine:7.31.0")
+    testImplementation("org.junit.platform:junit-platform-suite")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+sourceSets {
+    test {
+        resources.srcDir("../docs/features")
+    }
 }
 
 kotlin {

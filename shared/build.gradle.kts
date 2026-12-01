@@ -1,13 +1,17 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
-    kotlin("multiplatform")
-    kotlin("plugin.serialization")
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
-    jvmToolchain(17)
-
     // Client targets are still open (SAD §7); add them here once chosen.
-    jvm()
+    jvm {
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_17)
+        }
+    }
 
     compilerOptions {
         optIn.add("kotlinx.serialization.ExperimentalSerializationApi")
@@ -15,7 +19,15 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            api("org.jetbrains.kotlinx:kotlinx-serialization-protobuf:1.11.0")
+            api(libs.kotlinx.serialization.protobuf)
+        }
+        jvmTest.dependencies {
+            implementation(libs.junit.jupiter)
+            runtimeOnly(libs.junit.platform.launcher)
         }
     }
+}
+
+tasks.withType<Test> {
+    useJUnitPlatform()
 }

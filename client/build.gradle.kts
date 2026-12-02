@@ -25,7 +25,6 @@ kotlin {
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.websockets)
         }
-
         val desktopMain by getting {
             dependencies {
                 implementation(compose.desktop.currentOs)
@@ -33,7 +32,6 @@ kotlin {
                 implementation(libs.ktor.client.cio)
             }
         }
-
         val desktopTest by getting {
             dependencies {
                 implementation(libs.junit.jupiter)

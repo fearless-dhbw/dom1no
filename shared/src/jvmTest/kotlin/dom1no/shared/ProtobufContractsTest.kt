@@ -113,6 +113,9 @@ class ProtobufContractsTest {
             ),
         )
         assertEquals(response, ProtobufCodec.decode<SendFriendRequestResponse>(ProtobufCodec.encode(response)))
+
+        val rejection = SendFriendRequestResponse(outcome = SendFriendRequestOutcome.ALREADY_PENDING)
+        assertEquals(rejection, ProtobufCodec.decode<SendFriendRequestResponse>(ProtobufCodec.encode(rejection)))
     }
 
     @Test

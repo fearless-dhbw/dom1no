@@ -10,7 +10,6 @@ rootProject.name = "dom1no"
 
 dependencyResolutionManagement {
     repositories {
-        google()
         mavenCentral()
         google()
     }

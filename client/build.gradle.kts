@@ -36,6 +36,8 @@ kotlin {
             dependencies {
                 implementation(libs.junit.jupiter)
                 implementation(libs.kotlinx.coroutines.test)
+                implementation("io.ktor:ktor-server-cio:${libs.versions.ktor.get()}")
+                implementation("io.ktor:ktor-server-websockets:${libs.versions.ktor.get()}")
                 runtimeOnly(libs.junit.platform.launcher)
             }
         }

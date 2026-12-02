@@ -70,19 +70,26 @@ class MatchWebSocketHandler(private val matches: MatchGateway) : BinaryWebSocket
         }
         try {
             matches.withMatch(connection.matchId) {
+                val commandId = when (command) {
+                    is MatchCommand.PlaceTile -> command.commandId
+                    is MatchCommand.DrawTile -> command.commandId
+                    is MatchCommand.PassTurn -> command.commandId
+                }
                 when (val result = matches.act(connection.participant, command)) {
                     is MatchActionResult.Rejected -> {
                         val reason = result.reason.toDto()
                         val state = matches.view(connection.matchId, connection.participant)
                         send(connection, MatchServerMessage.ActionRejected(
-                            command.matchId, reason, reason.name.lowercase().replace('_', ' '), state?.version,
+                            command.matchId, reason, reason.name.lowercase().replace('_', ' '), state?.version, commandId,
                         ))
                     }
                     is MatchActionResult.Accepted -> {
                         // Persist a terminal result before telling anyone the move is confirmed.
                         matches.view(connection.matchId, connection.participant)
                         connections.values.filter { it.matchId == connection.matchId }.forEach { recipient ->
-                            matches.view(recipient.matchId, recipient.participant)?.let { send(recipient, it.toMessage()) }
+                            matches.view(recipient.matchId, recipient.participant)?.let {
+                                send(recipient, it.toMessage().copy(acceptedCommandId = commandId))
+                            }
                         }
                     }
                 }

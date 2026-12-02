@@ -22,6 +22,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,9 +31,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import dom1no.client.viewmodel.AppTab
 import dom1no.client.viewmodel.AppViewModel
+import dom1no.client.viewmodel.MatchViewModel
+import dom1no.client.transport.MatchApiClient
+import dom1no.client.transport.MatchSocketClient
 
 @Composable
-fun Dom1noApp(viewModel: AppViewModel) {
+fun Dom1noApp(viewModel: AppViewModel, matchSocket: MatchSocketClient, matchApi: MatchApiClient) {
     val state by viewModel.uiState.collectAsState()
 
     MaterialTheme {
@@ -45,6 +50,9 @@ fun Dom1noApp(viewModel: AppViewModel) {
                     onRegister = viewModel::register,
                 )
             } else {
+                val matchScope = rememberCoroutineScope()
+                val matchViewModel = remember(session.token) { MatchViewModel(session, matchSocket, matchApi, matchScope) }
+                DisposableEffect(matchViewModel) { onDispose { matchViewModel.disconnect() } }
                 Column(modifier = Modifier.fillMaxSize()) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -73,13 +81,9 @@ fun Dom1noApp(viewModel: AppViewModel) {
                         )
                     }
 
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(24.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
+                    Column(modifier = Modifier.fillMaxSize()) {
                         when (state.activeTab) {
-                            AppTab.MATCH -> Text("Gameplay UI slot (DOM-48)")
+                            AppTab.MATCH -> MatchScreen(session, matchViewModel)
                             AppTab.FRIENDS -> Text("Friends UI slot (DOM-51)")
                         }
                     }

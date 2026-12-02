@@ -102,18 +102,21 @@ sealed interface MatchCommand {
         @ProtoNumber(2) override val expectedVersion: Long,
         @ProtoNumber(3) val tile: TileDto,
         @ProtoNumber(4) val end: BoardEndDto,
+        @ProtoNumber(5) val commandId: String = "",
     ) : MatchCommand
 
     @Serializable
     data class DrawTile(
         @ProtoNumber(1) override val matchId: String,
         @ProtoNumber(2) override val expectedVersion: Long,
+        @ProtoNumber(3) val commandId: String = "",
     ) : MatchCommand
 
     @Serializable
     data class PassTurn(
         @ProtoNumber(1) override val matchId: String,
         @ProtoNumber(2) override val expectedVersion: Long,
+        @ProtoNumber(3) val commandId: String = "",
     ) : MatchCommand
 }
 
@@ -143,6 +146,7 @@ sealed interface MatchServerMessage {
         @ProtoNumber(11) val consecutivePasses: Int,
         @ProtoNumber(12) val status: MatchStatusDto,
         @EncodeDefault(EncodeDefault.Mode.NEVER) @ProtoNumber(13) val result: MatchResultDto? = null,
+        @ProtoNumber(14) val acceptedCommandId: String = "",
     ) : MatchServerMessage
 
     @Serializable
@@ -151,5 +155,6 @@ sealed interface MatchServerMessage {
         @ProtoNumber(2) val reason: RejectionReasonDto,
         @ProtoNumber(3) val message: String,
         @EncodeDefault(EncodeDefault.Mode.NEVER) @ProtoNumber(4) val currentVersion: Long? = null,
+        @ProtoNumber(5) val commandId: String = "",
     ) : MatchServerMessage
 }

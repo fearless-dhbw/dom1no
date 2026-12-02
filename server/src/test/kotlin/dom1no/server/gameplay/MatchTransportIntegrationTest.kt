@@ -382,4 +382,23 @@ abstract class MatchTransportTests {
         assertEquals(1007, malformed.next())
         assertEquals(before, gateway.service.view(id, players[0].player.playerId)!!.toMessage())
     }
+
+    @Test
+    fun `accepted and rejected responses correlate the exact submitted command`() {
+        val players = List(4) { player() }
+        val id = create(players, MatchConfigurationDto.FOUR_PLAYER_PARTNERSHIP)
+        val clients = players.map { connect(id, it) }
+        val states = clients.map { it.state() }
+        val actor = states[0].activeSeatNumber - 1
+        val state = states[actor]
+        val tile = state.ownHand.firstOrNull { it.lowPip == 6 || it.highPip == 6 }
+        val command: MatchCommand = if (tile == null) MatchCommand.PassTurn(id, 0, "intent-1")
+            else MatchCommand.PlaceTile(id, 0, tile, BoardEndDto.RIGHT, "intent-1")
+        clients[actor].send(command)
+        clients.forEach { assertEquals("intent-1", it.state().acceptedCommandId) }
+        clients[actor].send(MatchCommand.PassTurn(id, 0, "intent-2"))
+        val rejected = clients[actor].next() as MatchServerMessage.ActionRejected
+        assertEquals(RejectionReasonDto.STALE_VERSION, rejected.reason)
+        assertEquals("intent-2", rejected.commandId)
+    }
 }

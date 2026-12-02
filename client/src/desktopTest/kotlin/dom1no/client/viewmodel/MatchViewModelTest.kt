@@ -130,6 +130,12 @@ class MatchViewModelTest {
             if (result is CommandSendResult.Unconfirmed) {
                 assertFalse(vm.uiState.value.connected)
                 assertTrue(vm.uiState.value.feedback.contains("may have changed"))
+            } else {
+                socket.messages.close()
+                runCurrent()
+                assertFalse(vm.uiState.value.connected)
+                assertEquals(ActionStatus.NOT_SENT, vm.uiState.value.action)
+                assertEquals("Not sent", vm.uiState.value.feedback)
             }
         }
     }

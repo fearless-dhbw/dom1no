@@ -2,7 +2,7 @@
 
 An online domino game for two or three individual players, or four players in partnerships. Players choose a configuration and wait for that match; the system never silently switches variants.
 
-This repository contains the Software Engineering I specification and design work, an authoritative gameplay backend and Compose desktop client for all three configurations, and the DUC-02 backend with executable Cucumber/JUnit tests. The remaining DUC-01 acceptance coverage is still in progress.
+This repository contains the Software Engineering I specification and design work, an authoritative gameplay backend and Compose desktop client for all three configurations, and the DUC-02 backend. Both detailed use cases have executable Cucumber/JUnit tests.
 
 ## Understand the project
 
@@ -14,9 +14,17 @@ This repository contains the Software Engineering I specification and design wor
 
 Only two of the five semester goals are detailed now. The [SRS open decisions](docs/SRS.md#7-open-decisions) distinguish remaining proposals from agreed behavior.
 
-## Run DUC-02 Cucumber scenarios
+## Run Cucumber scenarios
 
-Use JDK 17+ and Docker:
+DUC-01 runs all 17 gameplay examples, including communication failures, with JDK 17+:
+
+```sh
+./gradlew :server:test --tests 'dom1no.server.acceptance.DUC01FeatureTest'
+```
+
+The [DUC-01 acceptance guide](server/src/cucumber/README.md) explains the real engine/client coverage and reports.
+
+DUC-02 additionally requires Docker:
 
 ```sh
 ./gradlew :server:test --tests "*FriendRequestFeatureTest"

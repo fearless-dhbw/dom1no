@@ -1,6 +1,6 @@
 # Gherkin feature narratives
 
-These narratives accompany the two detailed user goals. DUC-02 now has executable Cucumber JVM + JUnit 5 step definitions in `:server`; DUC-01 remains descriptive for now.
+These narratives accompany the two detailed user goals. Both have executable Cucumber JVM + JUnit Platform step definitions in `:server`.
 
 | Feature                                                   | Detailed use case                                    | Paths described                                                                                                                                                    |
 | --------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -9,15 +9,21 @@ These narratives accompany the two detailed user goals. DUC-02 now has executabl
 
 Playing starts with a full, configured match: dealing and opening are part of this goal, but joining a queue or room is not. Configurations and outcomes follow the [game rules](../game-rules.md). Accepting/declining a request is supporting friendship behavior, not part of sending one. The use-case pages embed the corresponding activity diagrams and explain remaining recovery and privacy questions.
 
-## Run executable DUC-02 scenarios
+## Run DUC-01 scenarios
+
+```sh
+./gradlew :server:test --tests 'dom1no.server.acceptance.DUC01FeatureTest'
+```
+
+Use JDK 17+. All 17 examples run without Docker: 15 exercise the real game engine/service, and two exercise the production client and transport against a local Spring server with controlled communication failures. See the [acceptance guide](../../server/src/cucumber/README.md) for coverage and report locations.
+
+## Run DUC-02 scenarios
 
 ```sh
 ./gradlew :server:test --tests "*FriendRequestFeatureTest"
 ```
 
 Use JDK 17+ and Docker (Testcontainers starts PostgreSQL for test execution). The DUC-02 feature runs against the real Spring Boot + JPA implementation.
-
-DUC-01 remains descriptive at this stage; executable step definitions for DUC-01 are later work.
 
 ## IDE evidence
 

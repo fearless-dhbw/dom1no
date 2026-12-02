@@ -8,6 +8,9 @@ plugins {
     alias(libs.plugins.spring.dependency.management)
 }
 
+// Keep cross-module client tests on the catalog's coroutine ABI instead of Boot's older default.
+extra["kotlin-coroutines.version"] = libs.versions.coroutines.get()
+
 dependencies {
     implementation(project(":shared"))
 
@@ -32,6 +35,11 @@ dependencies {
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testRuntimeOnly("com.h2database:h2")
+    // DUC-01 communication scenarios exercise the production desktop ViewModel and transport.
+    testImplementation(project(":client"))
+    testImplementation(libs.ktor.client.cio)
+    testImplementation(libs.ktor.client.websockets)
+    testImplementation(libs.kotlinx.coroutines.core)
 }
 
 sourceSets {

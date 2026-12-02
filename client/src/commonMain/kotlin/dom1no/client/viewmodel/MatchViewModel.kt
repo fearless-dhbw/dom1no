@@ -128,6 +128,7 @@ class MatchViewModel(
                             uncertain -> "Connection lost. Acceptance is unconfirmed; the board or turn may have changed."
                             it.action == ActionStatus.REJECTED -> it.feedback
                             it.action == ActionStatus.UNCONFIRMED -> it.feedback
+                            it.action == ActionStatus.NOT_SENT -> it.feedback
                             else -> "Disconnected. Connect again to request current server state."
                         },
                     )

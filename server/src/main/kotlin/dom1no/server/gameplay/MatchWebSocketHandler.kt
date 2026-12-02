@@ -1,5 +1,6 @@
 package dom1no.server.gameplay
 
+import dom1no.server.auth.AuthService
 import dom1no.server.security.PlayerPrincipal
 import dom1no.server.service.MatchActionResult
 import dom1no.server.websocket.MatchWebSocketEndpoint
@@ -17,16 +18,25 @@ import org.springframework.web.util.UriComponentsBuilder
 import java.util.concurrent.ConcurrentHashMap
 
 @Component
-class MatchWebSocketHandler(private val matches: MatchGateway) : BinaryWebSocketHandler(), MatchWebSocketEndpoint {
+class MatchWebSocketHandler(
+    private val matches: MatchGateway,
+    private val authService: AuthService,
+) : BinaryWebSocketHandler(), MatchWebSocketEndpoint {
     private val logger = LoggerFactory.getLogger(javaClass)
-    private data class Connection(val session: WebSocketSession, val matchId: String, val participant: String)
+    private data class Connection(
+        val session: WebSocketSession,
+        val matchId: String,
+        val participant: String,
+        val token: String,
+    )
     private val connections = ConcurrentHashMap<String, Connection>()
 
     override fun afterConnectionEstablished(session: WebSocketSession) {
         session.setBinaryMessageSizeLimit(16 * 1024)
         val principal = session.attributes[WebSocketAuthHandshakeInterceptor.PRINCIPAL_ATTRIBUTE] as? PlayerPrincipal
+        val token = session.attributes[WebSocketAuthHandshakeInterceptor.TOKEN_ATTRIBUTE] as? String
         val matchId = session.uri?.let { UriComponentsBuilder.fromUri(it).build().queryParams.getFirst("matchId") }
-        if (principal == null || matchId.isNullOrBlank()) {
+        if (principal == null || token == null || matchId.isNullOrBlank()) {
             session.close(CloseStatus.POLICY_VIOLATION)
             return
         }
@@ -36,7 +46,7 @@ class MatchWebSocketHandler(private val matches: MatchGateway) : BinaryWebSocket
                 if (state == null) {
                     session.close(CloseStatus.POLICY_VIOLATION)
                 } else {
-                    val connection = Connection(session, matchId, principal.playerId.toString())
+                    val connection = Connection(session, matchId, principal.playerId.toString(), token)
                     connections[session.id] = connection
                     send(connection, state.toMessage())
                 }
@@ -50,8 +60,17 @@ class MatchWebSocketHandler(private val matches: MatchGateway) : BinaryWebSocket
         }
     }
 
+    /** A revoked bearer session must neither act through nor read from an existing socket. */
+    private fun revalidate(connection: Connection): Boolean {
+        if (authService.resolveSession(connection.token)?.playerId?.toString() == connection.participant) return true
+        connections.remove(connection.session.id)
+        runCatching { connection.session.close(CloseStatus.POLICY_VIOLATION) }
+        return false
+    }
+
     override fun handleBinaryMessage(session: WebSocketSession, message: BinaryMessage) {
         val connection = connections[session.id] ?: return
+        if (!revalidate(connection)) return
         val command = try {
             val bytes = ByteArray(message.payload.remaining())
             message.payload.get(bytes)
@@ -87,8 +106,10 @@ class MatchWebSocketHandler(private val matches: MatchGateway) : BinaryWebSocket
                         // Persist a terminal result before telling anyone the move is confirmed.
                         matches.view(connection.matchId, connection.participant)
                         connections.values.filter { it.matchId == connection.matchId }.forEach { recipient ->
-                            matches.view(recipient.matchId, recipient.participant)?.let {
-                                send(recipient, it.toMessage().copy(acceptedCommandId = commandId))
+                            if (revalidate(recipient)) {
+                                matches.view(recipient.matchId, recipient.participant)?.let {
+                                    send(recipient, it.toMessage().copy(acceptedCommandId = commandId))
+                                }
                             }
                         }
                     }

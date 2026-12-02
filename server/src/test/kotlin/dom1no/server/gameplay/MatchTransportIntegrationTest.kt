@@ -368,6 +368,29 @@ abstract class MatchTransportTests {
     }
 
     @Test
+    fun `revoked sessions cannot act or read through an existing socket while valid sessions continue`() {
+        val players = List(2) { player() }
+        val id = create(players, MatchConfigurationDto.TWO_PLAYER_INDIVIDUAL)
+        val clients = players.map { connect(id, it) }
+        val states = clients.map { it.state() }
+        val actor = states[0].activeSeatNumber - 1
+        val other = 1 - actor
+
+        assertEquals(204, post("/api/auth/logout", ByteArray(0), players[other].token).statusCode())
+
+        // The revoked participant's socket is closed before decoding and the match state is untouched.
+        val before = gateway.service.view(id, players[other].player.playerId)!!.toMessage()
+        clients[other].send(nextCommand(before))
+        assertEquals(1008, clients[other].next())
+        assertEquals(before, gateway.service.view(id, players[other].player.playerId)!!.toMessage())
+
+        // The still-authenticated active participant keeps playing, and the revoked socket receives nothing.
+        clients[actor].send(nextCommand(states[actor]))
+        assertEquals(states[actor].version + 1, clients[actor].state().version)
+        assertNull(clients[other].events.poll(300, TimeUnit.MILLISECONDS))
+    }
+
+    @Test
     fun `malformed frames and invalid tiles cannot mutate authoritative state`() {
         val players = List(2) { player() }
         val id = create(players, MatchConfigurationDto.TWO_PLAYER_INDIVIDUAL)

@@ -50,6 +50,7 @@ class WebSocketAuthHandshakeInterceptor(
             return false
         }
         attributes[PRINCIPAL_ATTRIBUTE] = PlayerPrincipal(player.playerId, player.username, player.passwordHash)
+        attributes[TOKEN_ATTRIBUTE] = checkNotNull(token)
         return true
     }
 
@@ -62,6 +63,7 @@ class WebSocketAuthHandshakeInterceptor(
 
     companion object {
         const val PRINCIPAL_ATTRIBUTE = "dom1no.principal"
+        const val TOKEN_ATTRIBUTE = "dom1no.token"
     }
 }
 

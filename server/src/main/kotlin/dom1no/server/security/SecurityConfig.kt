@@ -1,5 +1,7 @@
 package dom1no.server.security
 
+import dom1no.server.auth.AuthService
+import dom1no.server.auth.BearerTokenAuthFilter
 import dom1no.server.social.PlayerRepository
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -13,22 +15,32 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException
 import org.springframework.security.crypto.factory.PasswordEncoderFactories
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter
 import java.util.UUID
 
 /**
- * Interim authentication: stateless HTTP Basic against `players.password_hash` until the login
- * policy (SRS FR-AUTH-05) is specified. Public deployments must terminate TLS (NFR-SEC-05).
+ * Stateless authentication supporting both Bearer session tokens (`/api/auth/login`, `/api/auth/register`)
+ * and HTTP Basic against `players.password_hash`. Public deployments must terminate TLS (NFR-SEC-05).
  * CSRF protection is disabled because no cookie-based session exists.
  */
 @Configuration
 class SecurityConfig {
     @Bean
-    fun securityFilterChain(http: HttpSecurity): SecurityFilterChain =
+    fun securityFilterChain(
+        http: HttpSecurity,
+        authService: AuthService,
+    ): SecurityFilterChain =
         http
-            .authorizeHttpRequests { it.anyRequest().authenticated() }
+            .authorizeHttpRequests { auth ->
+                auth
+                    .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
+                    .requestMatchers("/ws/**").permitAll() // Authenticated by WebSocketAuthHandshakeInterceptor
+                    .anyRequest().authenticated()
+            }
             .httpBasic(Customizer.withDefaults())
             .csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
+            .addFilterBefore(BearerTokenAuthFilter(authService), UsernamePasswordAuthenticationFilter::class.java)
             .build()
 
     /** Stores `{bcrypt}`-prefixed hashes (NFR-SEC-01) while allowing a future algorithm change. */

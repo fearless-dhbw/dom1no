@@ -8,6 +8,8 @@ import java.util.UUID
 
 interface PlayerRepository : JpaRepository<Player, UUID> {
     fun findByUsername(username: String): Player?
+    fun existsByUsernameIgnoreCase(username: String): Boolean
+    fun findByUsernameIgnoreCase(username: String): Player?
 
     /** Case-insensitive substring search; Spring Data escapes `%` and `_` in [query]. */
     fun findTop20ByUsernameContainingIgnoreCaseAndIdNotOrderByUsernameAsc(query: String, excludedId: UUID): List<Player>

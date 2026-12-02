@@ -3,8 +3,6 @@ package dom1no.server.websocket
 import dom1no.server.auth.AuthService
 import dom1no.server.security.PlayerPrincipal
 import org.springframework.beans.factory.annotation.Value
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
-import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -14,7 +12,6 @@ import org.springframework.web.socket.WebSocketHandler
 import org.springframework.web.socket.config.annotation.EnableWebSocket
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
-import org.springframework.web.socket.handler.BinaryWebSocketHandler
 import org.springframework.web.socket.server.HandshakeInterceptor
 import org.springframework.web.util.UriComponentsBuilder
 
@@ -53,6 +50,7 @@ class WebSocketAuthHandshakeInterceptor(
             return false
         }
         attributes[PRINCIPAL_ATTRIBUTE] = PlayerPrincipal(player.playerId, player.username, player.passwordHash)
+        attributes[TOKEN_ATTRIBUTE] = checkNotNull(token)
         return true
     }
 
@@ -65,6 +63,7 @@ class WebSocketAuthHandshakeInterceptor(
 
     companion object {
         const val PRINCIPAL_ATTRIBUTE = "dom1no.principal"
+        const val TOKEN_ATTRIBUTE = "dom1no.token"
     }
 }
 
@@ -82,12 +81,4 @@ class WebSocketConfig(
             .addInterceptors(WebSocketAuthHandshakeInterceptor(authService))
             .setAllowedOriginPatterns(*allowedOriginPatterns)
     }
-}
-
-@Configuration
-class DefaultMatchWebSocketConfig {
-    @Bean
-    @ConditionalOnMissingBean(MatchWebSocketEndpoint::class)
-    fun defaultMatchWebSocketEndpoint(): MatchWebSocketEndpoint =
-        object : BinaryWebSocketHandler(), MatchWebSocketEndpoint {}
 }

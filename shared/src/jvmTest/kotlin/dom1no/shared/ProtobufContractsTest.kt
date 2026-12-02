@@ -46,6 +46,7 @@ class ProtobufContractsTest {
             expectedVersion = 3L,
             tile = TileDto(3, 6),
             end = BoardEndDto.LEFT,
+            commandId = "command-1",
         )
         assertEquals(command, ProtobufCodec.decode<MatchCommand>(ProtobufCodec.encode(command)))
 
@@ -85,6 +86,7 @@ class ProtobufContractsTest {
             reason = RejectionReasonDto.ILLEGAL_PLACEMENT,
             message = "Tile 5|4 does not match open end 6.",
             currentVersion = 4L,
+            commandId = "command-1",
         )
         assertEquals(rejected, ProtobufCodec.decode<MatchServerMessage>(ProtobufCodec.encode(rejected)))
     }
@@ -111,5 +113,28 @@ class ProtobufContractsTest {
             ),
         )
         assertEquals(response, ProtobufCodec.decode<SendFriendRequestResponse>(ProtobufCodec.encode(response)))
+    }
+
+    @Test
+    fun `active individual snapshots omit absent protobuf fields`() {
+        val state: MatchServerMessage = MatchServerMessage.MatchState(
+            matchId = "match-1", version = 0,
+            configuration = MatchConfigurationDto.TWO_PLAYER_INDIVIDUAL,
+            seatNumber = 1,
+            seats = listOf(MatchParticipantDto("p1", seatNumber = 1), MatchParticipantDto("p2", seatNumber = 2)),
+            ownHand = listOf(TileDto(0, 0)), handCounts = listOf(1, 7),
+            boardTiles = listOf(PlacedTileDto(6, 6)), boneyardCount = 14,
+            activeSeatNumber = 2, consecutivePasses = 0, status = MatchStatusDto.ACTIVE,
+            acceptedCommandId = "command-1",
+        )
+        assertEquals(state, ProtobufCodec.decode<MatchServerMessage>(ProtobufCodec.encode(state)))
+        val rejected: MatchServerMessage = MatchServerMessage.ActionRejected(
+            "unknown", RejectionReasonDto.UNKNOWN_MATCH, "Unknown match",
+        )
+        assertEquals(rejected, ProtobufCodec.decode<MatchServerMessage>(ProtobufCodec.encode(rejected)))
+        val request = dom1no.shared.gameplay.CreateMatchRequest(
+            MatchConfigurationDto.TWO_PLAYER_INDIVIDUAL, listOf("p1", "p2"),
+        )
+        assertEquals(request, ProtobufCodec.decode<dom1no.shared.gameplay.CreateMatchRequest>(ProtobufCodec.encode(request)))
     }
 }

@@ -21,11 +21,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 
-/**
- * Bindings for the domain-testable DUC-01 paths. This file is intentionally outside the current
- * Gradle test source set: DOM-46 owns Cucumber JVM/JUnit Platform configuration and the final
- * module layout. No delivery, authentication or UI behavior is faked here.
- */
+/** Domain scenarios replay legal actions through the production MatchService and engine. */
 class DUC01Steps {
     private val service = MatchService()
     private val matchId = "duc-01"

@@ -33,9 +33,15 @@ interface AuthApiClient {
  */
 interface MatchSocketClient {
     suspend fun connect(matchId: String, token: String)
-    suspend fun sendCommand(command: MatchCommand)
+    suspend fun sendCommand(command: MatchCommand): CommandSendResult
     fun receiveMessages(): Flow<MatchServerMessage>
     suspend fun disconnect()
+}
+
+sealed interface CommandSendResult {
+    data object Sent : CommandSendResult
+    data class NotSent(val message: String) : CommandSendResult
+    data class Unconfirmed(val message: String) : CommandSendResult
 }
 
 class HttpAuthApiClient(

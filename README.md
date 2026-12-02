@@ -2,7 +2,7 @@
 
 An online domino game for two or three individual players, or four players in partnerships. Players choose a configuration and wait for that match; the system never silently switches variants.
 
-This repository contains the Software Engineering I specification and design work, an authoritative gameplay backend and Compose desktop client for all three configurations, and the DUC-02 backend. Both detailed use cases have executable Cucumber/JUnit tests.
+This repository contains the Software Engineering I specification and design work, an authoritative gameplay backend (DUC-01), a PostgreSQL friends backend (DUC-02), and a Compose desktop client covering both use cases. Both detailed use cases have executable Cucumber/JUnit tests.
 
 ## Understand the project
 
@@ -32,7 +32,7 @@ DUC-02 additionally requires Docker:
 
 This executes the DUC-02 Gherkin scenarios through Cucumber JVM + JUnit 5 against the actual Spring Boot implementation.
 
-## Run the server (DUC-02 backend)
+## Run the server
 
 Requires Docker. Copy `.env.example` to `.env`, choose a `POSTGRES_PASSWORD`, then:
 
@@ -40,7 +40,7 @@ Requires Docker. Copy `.env.example` to `.env`, choose a `POSTGRES_PASSWORD`, th
 docker compose up --build
 ```
 
-This starts PostgreSQL 16 and the Spring Boot server on port 8080. The DUC-02 endpoints (`GET /api/players?q=`, `POST /api/friend-requests`, `GET /api/friend-requests`, `GET /api/friends`) use HTTP Basic authentication and `application/x-protobuf` bodies defined in `:shared`. With `SPRING_PROFILES_ACTIVE=dev`, demo accounts `PLAYER1` and `PLAYER2` are created for local testing. Run the integration tests (JDK 17 and Docker required) with `./gradlew build`.
+This starts PostgreSQL 16 and the Spring Boot server on port 8080. The DUC-02 endpoints (`GET /api/players?q=`, `POST /api/friend-requests`, `GET /api/friend-requests`, `GET /api/friends`) accept Bearer session tokens (used by the desktop client via `/api/auth/register` and `/api/auth/login`) as well as HTTP Basic authentication, using `application/x-protobuf` bodies defined in `:shared`. With `SPRING_PROFILES_ACTIVE=dev`, demo accounts `PLAYER1` and `PLAYER2` are created for local testing. Run the full integration suite (JDK 17 and Docker required) with `./gradlew check`.
 
 ## Play locally
 
@@ -60,7 +60,7 @@ Use JDK 17+ and Docker Desktop. From this repository:
    ```
 
    Use `"3"` for three-player individual draw or `"4"` for partnership block. Omitting the argument opens one window. For a server on another host, prefix the command with `DOM1NO_SERVER_URL=http://HOST:8080` (use HTTPS outside local development).
-4. Register a different account in each window (username 3–32 characters; password at least 6), or sign in to existing accounts. Copy each **player ID** from the Match tab.
+4. Register a different account in each window (username 3–32 characters; password at least 6), or sign in to existing accounts. Copy each **player ID** from the **Match** tab, or use the **Friends** tab to search players by username, send friend requests, and view incoming/outgoing pending requests.
 5. In one window choose the configuration, paste **all player IDs in seat order**, including your own, and select **Create match and connect**. Copy its displayed **Match ID** into each other window and select **Connect**. In partnership play, seats 1 & 3 oppose seats 2 & 4.
 6. Follow the **ACTIVE** seat indicator. On your turn, select a tile, choose its left/right board end and place it. Use **Draw** or **Pass** when appropriate; the server decides whether the action is legal. The board, hands, counts and result update from server messages.
 

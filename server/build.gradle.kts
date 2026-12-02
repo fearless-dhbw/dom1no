@@ -35,8 +35,10 @@ dependencies {
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testRuntimeOnly("com.h2database:h2")
-    // DUC-01 communication scenarios exercise the production desktop ViewModel and transport.
-    testImplementation(project(":client"))
+    if (rootProject.findProject(":client") != null) {
+        // DUC-01 communication scenarios exercise the production desktop ViewModel and transport.
+        testImplementation(project(":client"))
+    }
     testImplementation(libs.ktor.client.cio)
     testImplementation(libs.ktor.client.websockets)
     testImplementation(libs.kotlinx.coroutines.core)

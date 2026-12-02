@@ -2,7 +2,7 @@
 
 An online domino game for two or three individual players, or four players in partnerships. Players choose a configuration and wait for that match; the system never silently switches variants.
 
-This repository contains the Software Engineering I specification and design work, plus an implemented DUC-02 backend and executable Cucumber/JUnit tests for DUC-02. Full gameplay (DUC-01) and other semester goals are still in progress.
+This repository contains the Software Engineering I specification and design work, an authoritative gameplay backend and Compose desktop client for all three configurations, and the DUC-02 backend. Both detailed use cases have executable Cucumber/JUnit tests.
 
 ## Understand the project
 
@@ -14,9 +14,17 @@ This repository contains the Software Engineering I specification and design wor
 
 Only two of the five semester goals are detailed now. The [SRS open decisions](docs/SRS.md#7-open-decisions) distinguish remaining proposals from agreed behavior.
 
-## Run DUC-02 Cucumber scenarios
+## Run Cucumber scenarios
 
-Use JDK 17+ and Docker:
+DUC-01 runs all 17 gameplay examples, including communication failures, with JDK 17+:
+
+```sh
+./gradlew :server:test --tests 'dom1no.server.acceptance.DUC01FeatureTest'
+```
+
+The [DUC-01 acceptance guide](server/src/cucumber/README.md) explains the real engine/client coverage and reports.
+
+DUC-02 additionally requires Docker:
 
 ```sh
 ./gradlew :server:test --tests "*FriendRequestFeatureTest"
@@ -33,6 +41,52 @@ docker compose up --build
 ```
 
 This starts PostgreSQL 16 and the Spring Boot server on port 8080. The DUC-02 endpoints (`GET /api/players?q=`, `POST /api/friend-requests`, `GET /api/friend-requests`, `GET /api/friends`) use HTTP Basic authentication and `application/x-protobuf` bodies defined in `:shared`. With `SPRING_PROFILES_ACTIVE=dev`, demo accounts `PLAYER1` and `PLAYER2` are created for local testing. Run the integration tests (JDK 17 and Docker required) with `./gradlew build`.
+
+## Play locally
+
+Use JDK 17+ and Docker Desktop. From this repository:
+
+1. Copy `.env.example` to `.env` (`cp .env.example .env`) and replace `POSTGRES_PASSWORD=change-me` with your own local database password. Keep `POSTGRES_USER=dom1no`.
+2. Start the server and database in a terminal:
+
+   ```sh
+   docker compose up --build
+   ```
+
+3. In a second terminal, start two independent player windows:
+
+   ```sh
+   ./gradlew :client:run --args="2"
+   ```
+
+   Use `"3"` for three-player individual draw or `"4"` for partnership block. Omitting the argument opens one window. For a server on another host, prefix the command with `DOM1NO_SERVER_URL=http://HOST:8080` (use HTTPS outside local development).
+4. Register a different account in each window (username 3–32 characters; password at least 6), or sign in to existing accounts. Copy each **player ID** from the Match tab.
+5. In one window choose the configuration, paste **all player IDs in seat order**, including your own, and select **Create match and connect**. Copy its displayed **Match ID** into each other window and select **Connect**. In partnership play, seats 1 & 3 oppose seats 2 & 4.
+6. Follow the **ACTIVE** seat indicator. On your turn, select a tile, choose its left/right board end and place it. Use **Draw** or **Pass** when appropriate; the server decides whether the action is legal. The board, hands, counts and result update from server messages.
+
+Controls are disabled until a server snapshot arrives, while awaiting confirmation, outside your turn and after the game ends. A send does not move tiles locally. **Rejected** means the server rejected the specific command; **not sent** means no send was attempted; **unconfirmed** means acceptance is unknown and the displayed snapshot may be stale. Reconnect requests fresh state without automatically retrying the move or claiming it succeeded. After a finished match, use **Leave finished match** to create another. Closing any player window exits the local multi-window session.
+
+Build the client and server with `./gradlew :client:desktopJar :server:bootJar`. Native app packaging (`:client:createDistributable`) is optional; the Gradle launch above does not require it.
+
+## Use the gameplay backend
+
+With the server running, register or sign in through `/api/auth/register` or `/api/auth/login` using the shared `AuthCredentials` Protobuf message. The response is an `AuthSession` with a bearer token and player UUID.
+
+1. `POST /api/matches` with `Authorization: Bearer <token>` and an `application/x-protobuf` `CreateMatchRequest`. Supply the chosen configuration and a seat-ordered list of two, three or four registered player UUIDs, including the caller. The response is `CreatedMatch(matchId)`. This is an explicitly prearranged match; it does not queue players or send invitations.
+2. Each participant connects to `/ws/matches?matchId=<id>` with their own bearer token in the `Authorization` header. The existing handshake also accepts `token` as a query parameter; prefer the header to keep tokens out of URLs.
+3. Decode binary frames as the shared sealed `MatchServerMessage` type. The initial `MatchState` contains only the recipient's hand. Encode actions as the sealed `MatchCommand` type, including the match ID, last confirmed version and a unique `commandId`. Accepted actions send a fresh private projection carrying `acceptedCommandId` to every connected participant; rejections echo `commandId` only to the sender. A newer state alone is not proof that a particular command succeeded.
+
+Finished results are stored through JPA in `matches` and `match_participants` (Flyway V2). Live hands and board state remain in memory, as defined in the SAD. A database or connection failure after submission leaves acceptance unconfirmed; automatic retry and restart recovery are not implemented. An outcome write failure closes the sender's socket without claiming rejection; a later snapshot retries persistence.
+
+Run the Docker-free gameplay transport and engine regression tests with:
+
+```sh
+./gradlew :shared:check :client:check :server:test \
+  --tests 'dom1no.server.domain.*' --tests 'dom1no.server.service.*' \
+  --tests 'dom1no.server.auth.*' --tests 'dom1no.server.gameplay.MatchTransportIntegrationTest'
+```
+
+`MatchTransportIntegrationTest` uses real HTTP/WebSocket connections and H2 in PostgreSQL mode, applying the production V2 migration. With Docker available, `./gradlew :server:test --tests 'dom1no.server.gameplay.MatchPostgresIntegrationTest'` runs the same tests against PostgreSQL and the complete Flyway migration chain.
 
 ## Edit diagrams
 

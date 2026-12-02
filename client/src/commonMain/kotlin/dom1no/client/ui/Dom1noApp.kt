@@ -29,6 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import dom1no.client.social.FriendsViewModel
+import dom1no.client.social.SocialApiClient
 import dom1no.client.viewmodel.AppTab
 import dom1no.client.viewmodel.AppViewModel
 import dom1no.client.viewmodel.MatchViewModel
@@ -36,7 +38,12 @@ import dom1no.client.transport.MatchApiClient
 import dom1no.client.transport.MatchSocketClient
 
 @Composable
-fun Dom1noApp(viewModel: AppViewModel, matchSocket: MatchSocketClient, matchApi: MatchApiClient) {
+fun Dom1noApp(
+    viewModel: AppViewModel,
+    matchSocket: MatchSocketClient,
+    matchApi: MatchApiClient,
+    socialApiFactory: (String) -> SocialApiClient,
+) {
     val state by viewModel.uiState.collectAsState()
 
     MaterialTheme {
@@ -50,9 +57,19 @@ fun Dom1noApp(viewModel: AppViewModel, matchSocket: MatchSocketClient, matchApi:
                     onRegister = viewModel::register,
                 )
             } else {
-                val matchScope = rememberCoroutineScope()
-                val matchViewModel = remember(session.token) { MatchViewModel(session, matchSocket, matchApi, matchScope) }
-                DisposableEffect(matchViewModel) { onDispose { matchViewModel.disconnect() } }
+                val sessionScope = rememberCoroutineScope()
+                val matchViewModel = remember(session.token) {
+                    MatchViewModel(session, matchSocket, matchApi, sessionScope)
+                }
+                val friendsViewModel = remember(session.token) {
+                    FriendsViewModel(socialApiFactory(session.token), sessionScope)
+                }
+                DisposableEffect(matchViewModel, friendsViewModel) {
+                    onDispose {
+                        matchViewModel.disconnect()
+                        friendsViewModel.clear()
+                    }
+                }
                 Column(modifier = Modifier.fillMaxSize()) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -84,7 +101,7 @@ fun Dom1noApp(viewModel: AppViewModel, matchSocket: MatchSocketClient, matchApi:
                     Column(modifier = Modifier.fillMaxSize()) {
                         when (state.activeTab) {
                             AppTab.MATCH -> MatchScreen(session, matchViewModel)
-                            AppTab.FRIENDS -> Text("Friends UI slot (DOM-51)")
+                            AppTab.FRIENDS -> FriendsScreen(friendsViewModel)
                         }
                     }
                 }

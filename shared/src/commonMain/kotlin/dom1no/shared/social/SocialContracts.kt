@@ -1,5 +1,6 @@
 package dom1no.shared.social
 
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
 
@@ -57,7 +58,7 @@ enum class SendFriendRequestOutcome {
 @Serializable
 data class SendFriendRequestResponse(
     @ProtoNumber(1) val outcome: SendFriendRequestOutcome,
-    @ProtoNumber(2) val request: FriendRequestDto? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) @ProtoNumber(2) val request: FriendRequestDto? = null,
 )
 
 @Serializable

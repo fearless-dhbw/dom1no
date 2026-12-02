@@ -7,6 +7,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import dom1no.client.social.HttpSocialApiClient
 import dom1no.client.transport.HttpAuthApiClient
 import dom1no.client.transport.HttpMatchApiClient
 import dom1no.client.transport.KtorMatchSocketClient
@@ -47,6 +48,11 @@ private fun PlayerWindow(serverUrl: String, index: Int, onClose: () -> Unit) {
         onCloseRequest = onClose,
         title = "dom1no — Player ${index + 1}",
     ) {
-        Dom1noApp(viewModel, matchSocket, matchApi)
+        Dom1noApp(
+            viewModel = viewModel,
+            matchSocket = matchSocket,
+            matchApi = matchApi,
+            socialApiFactory = { token -> HttpSocialApiClient(httpClient, serverUrl, token) },
+        )
     }
 }

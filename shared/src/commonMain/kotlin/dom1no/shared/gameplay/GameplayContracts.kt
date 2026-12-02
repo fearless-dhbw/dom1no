@@ -1,7 +1,18 @@
 package dom1no.shared.gameplay
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.protobuf.ProtoNumber
+
+/** Explicit, seat-ordered roster for an already arranged match; not matchmaking or invitations. */
+@Serializable
+data class CreateMatchRequest(
+    @ProtoNumber(1) val configuration: MatchConfigurationDto,
+    @ProtoNumber(2) val participantIds: List<String>,
+)
+
+@Serializable
+data class CreatedMatch(@ProtoNumber(1) val matchId: String)
 
 @Serializable
 enum class MatchConfigurationDto {
@@ -67,7 +78,7 @@ data class MatchParticipantDto(
     @ProtoNumber(1) val participantId: String,
     @ProtoNumber(2) val username: String = participantId,
     @ProtoNumber(3) val seatNumber: Int,
-    @ProtoNumber(4) val teamNumber: Int? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) @ProtoNumber(4) val teamNumber: Int? = null,
 )
 
 @Serializable
@@ -131,7 +142,7 @@ sealed interface MatchServerMessage {
         @ProtoNumber(10) val activeSeatNumber: Int,
         @ProtoNumber(11) val consecutivePasses: Int,
         @ProtoNumber(12) val status: MatchStatusDto,
-        @ProtoNumber(13) val result: MatchResultDto? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER) @ProtoNumber(13) val result: MatchResultDto? = null,
     ) : MatchServerMessage
 
     @Serializable
@@ -139,6 +150,6 @@ sealed interface MatchServerMessage {
         @ProtoNumber(1) override val matchId: String,
         @ProtoNumber(2) val reason: RejectionReasonDto,
         @ProtoNumber(3) val message: String,
-        @ProtoNumber(4) val currentVersion: Long? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER) @ProtoNumber(4) val currentVersion: Long? = null,
     ) : MatchServerMessage
 }

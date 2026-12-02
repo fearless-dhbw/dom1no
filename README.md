@@ -2,7 +2,7 @@
 
 An online domino game for two or three individual players, or four players in partnerships. Players choose a configuration and wait for that match; the system never silently switches variants.
 
-This repository contains the Software Engineering I specification and design work, plus an implemented DUC-02 backend and executable Cucumber/JUnit tests for DUC-02. Full gameplay (DUC-01) and other semester goals are still in progress.
+This repository contains the Software Engineering I specification and design work, an authoritative gameplay backend for all three configurations, and the DUC-02 backend with executable Cucumber/JUnit tests. The gameplay client and remaining DUC-01 acceptance coverage are still in progress.
 
 ## Understand the project
 
@@ -33,6 +33,26 @@ docker compose up --build
 ```
 
 This starts PostgreSQL 16 and the Spring Boot server on port 8080. The DUC-02 endpoints (`GET /api/players?q=`, `POST /api/friend-requests`, `GET /api/friend-requests`, `GET /api/friends`) use HTTP Basic authentication and `application/x-protobuf` bodies defined in `:shared`. With `SPRING_PROFILES_ACTIVE=dev`, demo accounts `PLAYER1` and `PLAYER2` are created for local testing. Run the integration tests (JDK 17 and Docker required) with `./gradlew build`.
+
+## Use the gameplay backend
+
+With the server running, register or sign in through `/api/auth/register` or `/api/auth/login` using the shared `AuthCredentials` Protobuf message. The response is an `AuthSession` with a bearer token and player UUID.
+
+1. `POST /api/matches` with `Authorization: Bearer <token>` and an `application/x-protobuf` `CreateMatchRequest`. Supply the chosen configuration and a seat-ordered list of two, three or four registered player UUIDs, including the caller. The response is `CreatedMatch(matchId)`. This is an explicitly prearranged match; it does not queue players or send invitations.
+2. Each participant connects to `/ws/matches?matchId=<id>` with their own bearer token in the `Authorization` header. The existing handshake also accepts `token` as a query parameter; prefer the header to keep tokens out of URLs.
+3. Decode binary frames as the shared sealed `MatchServerMessage` type. The initial `MatchState` contains only the recipient's hand. Encode actions as the sealed `MatchCommand` type, including the match ID and last confirmed version. Accepted actions send a fresh private projection to every connected participant; rejections go only to the sender.
+
+Finished results are stored through JPA in `matches` and `match_participants` (Flyway V2). Live hands and board state remain in memory, as defined in the SAD. A database or connection failure after submission leaves acceptance unconfirmed; automatic retry and restart recovery are not implemented. An outcome write failure closes the sender's socket without claiming rejection; a later snapshot retries persistence.
+
+Run the Docker-free gameplay transport and engine regression tests with:
+
+```sh
+./gradlew :shared:check :client:check :server:test \
+  --tests 'dom1no.server.domain.*' --tests 'dom1no.server.service.*' \
+  --tests 'dom1no.server.auth.*' --tests 'dom1no.server.gameplay.MatchTransportIntegrationTest'
+```
+
+`MatchTransportIntegrationTest` uses real HTTP/WebSocket connections and H2 in PostgreSQL mode, applying the production V2 migration. With Docker available, `./gradlew :server:test --tests 'dom1no.server.gameplay.MatchPostgresIntegrationTest'` runs the same tests against PostgreSQL and the complete Flyway migration chain.
 
 ## Edit diagrams
 

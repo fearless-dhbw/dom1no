@@ -112,4 +112,26 @@ class ProtobufContractsTest {
         )
         assertEquals(response, ProtobufCodec.decode<SendFriendRequestResponse>(ProtobufCodec.encode(response)))
     }
+
+    @Test
+    fun `active individual snapshots omit absent protobuf fields`() {
+        val state: MatchServerMessage = MatchServerMessage.MatchState(
+            matchId = "match-1", version = 0,
+            configuration = MatchConfigurationDto.TWO_PLAYER_INDIVIDUAL,
+            seatNumber = 1,
+            seats = listOf(MatchParticipantDto("p1", seatNumber = 1), MatchParticipantDto("p2", seatNumber = 2)),
+            ownHand = listOf(TileDto(0, 0)), handCounts = listOf(1, 7),
+            boardTiles = listOf(PlacedTileDto(6, 6)), boneyardCount = 14,
+            activeSeatNumber = 2, consecutivePasses = 0, status = MatchStatusDto.ACTIVE,
+        )
+        assertEquals(state, ProtobufCodec.decode<MatchServerMessage>(ProtobufCodec.encode(state)))
+        val rejected: MatchServerMessage = MatchServerMessage.ActionRejected(
+            "unknown", RejectionReasonDto.UNKNOWN_MATCH, "Unknown match",
+        )
+        assertEquals(rejected, ProtobufCodec.decode<MatchServerMessage>(ProtobufCodec.encode(rejected)))
+        val request = dom1no.shared.gameplay.CreateMatchRequest(
+            MatchConfigurationDto.TWO_PLAYER_INDIVIDUAL, listOf("p1", "p2"),
+        )
+        assertEquals(request, ProtobufCodec.decode<dom1no.shared.gameplay.CreateMatchRequest>(ProtobufCodec.encode(request)))
+    }
 }

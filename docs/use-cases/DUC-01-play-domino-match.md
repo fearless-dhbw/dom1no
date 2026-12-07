@@ -4,16 +4,16 @@
 
 **Related requirements:** [SRS](../SRS.md), `FR-GAME-03`–`FR-GAME-11`, `FR-GAME-14`–`FR-GAME-16` and `FR-ONL-03`–`FR-ONL-10`.
 
-**Narration:** [Gherkin scenarios](../features/DUC-01-play-domino-match.feature). These describe intended behavior, not implemented application tests.
+**Narration and tests:** [Gherkin scenarios](../features/DUC-01-play-domino-match.feature). All 17 examples run through Cucumber/JUnit against the implemented gameplay; see the [acceptance guide](../../server/src/cucumber/README.md) for coverage and the Gradle command.
 
 ## Goal and boundary
 
-The player completes one online domino game and sees its result. Matchmaking and private-room setup happen before this goal starts. There is no computer opponent or multi-round score in the current scope.
+The player completes one online domino game and sees its result. The Midterm build creates a match from registered player IDs supplied in seat order, and participants connect with its match ID. Public matchmaking and private-room invitations are planned Semester 2 goals outside this use case. There is no computer opponent or multi-round score in the current scope.
 
 ## Preconditions and trigger
 
 - The player is an authorized participant in a full, configured match.
-- The chosen configuration is two individual players, three individual players, or four players in fixed opposite-seat partnerships. Public matchmaking waits for exactly the chosen configuration with no automatic fallback; a private host starts only when the chosen configuration is full.
+- The chosen configuration is two individual players, three individual players, or four players in fixed opposite-seat partnerships. A match starts when all seats for that configuration are filled.
 
 **Trigger:** The configured match starts. Joining the match and filling its seats are separate goals; shuffling, dealing and opening belong to playing it.
 

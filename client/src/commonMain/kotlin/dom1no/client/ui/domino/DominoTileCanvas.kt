@@ -1,0 +1,524 @@
+package dom1no.client.ui.domino
+
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import dom1no.client.ui.theme.DominoPalette
+import dom1no.shared.gameplay.TileDto
+
+/**
+ * Draws a crafted 3D bone-ivory domino tile with ambient drop shadow, carved thickness base,
+ * specular face gradient, brass/ebony divider bar with center spinner pin, and inset pips.
+ */
+fun DrawScope.drawDominoTile(
+    topLeft: Offset,
+    tileSize: Size,
+    firstPip: Int,
+    secondPip: Int,
+    horizontal: Boolean,
+    selected: Boolean = false,
+    highlighted: Boolean = false,
+    hovered: Boolean = false,
+    alpha: Float = 1f,
+) {
+    val w = tileSize.width
+    val h = tileSize.height
+    val shortSide = minOf(w, h)
+    val corner = shortSide * 0.17f
+    val cornerRadius = CornerRadius(corner, corner)
+    val depth = (shortSide * 0.095f).coerceIn(2f, 6f)
+
+    // Soft ambient shadow beneath the tile
+    drawRoundRect(
+        color = Color(0x68000000).copy(alpha = 0.44f * alpha),
+        topLeft = Offset(topLeft.x + depth * 0.65f, topLeft.y + depth * 1.45f),
+        size = tileSize,
+        cornerRadius = cornerRadius,
+    )
+
+    // Selection or newest-tile warm brass aura
+    if (selected || highlighted) {
+        val auraColor = if (selected) DominoPalette.GoldBright else DominoPalette.EmeraldBright
+        val pad = shortSide * 0.09f
+        drawRoundRect(
+            color = auraColor.copy(alpha = (if (selected) 0.42f else 0.30f) * alpha),
+            topLeft = Offset(topLeft.x - pad, topLeft.y - pad),
+            size = Size(w + pad * 2f, h + pad * 2f + depth * 0.5f),
+            cornerRadius = CornerRadius(corner + pad * 0.6f, corner + pad * 0.6f),
+        )
+    }
+
+    // 3D ivory/bone thickness rim underneath
+    drawRoundRect(
+        color = DominoPalette.IvoryRim.copy(alpha = alpha),
+        topLeft = Offset(topLeft.x, topLeft.y + depth),
+        size = tileSize,
+        cornerRadius = cornerRadius,
+    )
+
+    // Main ivory face with warm top-to-bottom lighting gradient
+    val topFaceColor = if (hovered || selected) Color(0xFFFFFFFF) else DominoPalette.IvoryTop
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                topFaceColor.copy(alpha = alpha),
+                DominoPalette.IvoryMid.copy(alpha = alpha),
+                DominoPalette.IvoryBottom.copy(alpha = alpha),
+            ),
+            startY = topLeft.y,
+            endY = topLeft.y + h,
+        ),
+        topLeft = topLeft,
+        size = tileSize,
+        cornerRadius = cornerRadius,
+    )
+
+    // Outer subtle bevel stroke (gold when selected, ivory/brass otherwise)
+    val strokeColor = when {
+        selected -> DominoPalette.GoldBright
+        highlighted -> DominoPalette.EmeraldBright
+        hovered -> DominoPalette.GoldPrimary
+        else -> DominoPalette.IvoryRim
+    }
+    drawRoundRect(
+        color = strokeColor.copy(alpha = (if (selected || highlighted) 0.95f else 0.78f) * alpha),
+        topLeft = topLeft,
+        size = tileSize,
+        cornerRadius = cornerRadius,
+        style = Stroke(width = if (selected || highlighted) (shortSide * 0.06f).coerceIn(1.5f, 3.2f) else 1.2f),
+    )
+
+    // Inner bright specular bevel inset
+    val inset = (shortSide * 0.055f).coerceIn(1.2f, 2.8f)
+    drawRoundRect(
+        color = Color.White.copy(alpha = 0.52f * alpha),
+        topLeft = Offset(topLeft.x + inset, topLeft.y + inset),
+        size = Size((w - inset * 2f).coerceAtLeast(1f), (h - inset * 2f).coerceAtLeast(1f)),
+        cornerRadius = CornerRadius((corner - inset).coerceAtLeast(2f), (corner - inset).coerceAtLeast(2f)),
+        style = Stroke(width = 0.9f),
+    )
+
+    // Divider bar & metallic spinner dot
+    val dividerWidth = (shortSide * 0.042f).coerceIn(1.2f, 2.6f)
+    if (horizontal) {
+        val midX = topLeft.x + w / 2f
+        val padY = h * 0.13f
+        drawLine(
+            color = DominoPalette.IvoryDivider.copy(alpha = 0.85f * alpha),
+            start = Offset(midX, topLeft.y + padY),
+            end = Offset(midX, topLeft.y + h - padY),
+            strokeWidth = dividerWidth,
+            cap = StrokeCap.Round,
+        )
+        drawCircle(
+            color = DominoPalette.GoldPrimary.copy(alpha = 0.9f * alpha),
+            radius = (shortSide * 0.055f).coerceIn(1.6f, 3.2f),
+            center = Offset(midX, topLeft.y + h / 2f),
+        )
+        // Left and right half squares
+        val halfW = w / 2f
+        drawPipFace(
+            origin = topLeft,
+            faceSize = Size(halfW, h),
+            value = firstPip,
+            horizontalTile = true,
+            alpha = alpha,
+        )
+        drawPipFace(
+            origin = Offset(topLeft.x + halfW, topLeft.y),
+            faceSize = Size(halfW, h),
+            value = secondPip,
+            horizontalTile = true,
+            alpha = alpha,
+        )
+    } else {
+        val midY = topLeft.y + h / 2f
+        val padX = w * 0.13f
+        drawLine(
+            color = DominoPalette.IvoryDivider.copy(alpha = 0.85f * alpha),
+            start = Offset(topLeft.x + padX, midY),
+            end = Offset(topLeft.x + w - padX, midY),
+            strokeWidth = dividerWidth,
+            cap = StrokeCap.Round,
+        )
+        drawCircle(
+            color = DominoPalette.GoldPrimary.copy(alpha = 0.9f * alpha),
+            radius = (shortSide * 0.055f).coerceIn(1.6f, 3.2f),
+            center = Offset(topLeft.x + w / 2f, midY),
+        )
+        val halfH = h / 2f
+        drawPipFace(
+            origin = topLeft,
+            faceSize = Size(w, halfH),
+            value = firstPip,
+            horizontalTile = false,
+            alpha = alpha,
+        )
+        drawPipFace(
+            origin = Offset(topLeft.x, topLeft.y + halfH),
+            faceSize = Size(w, halfH),
+            value = secondPip,
+            horizontalTile = false,
+            alpha = alpha,
+        )
+    }
+}
+
+/**
+ * Draws standard domino pips (0..6) inside a square half-face with recessed ink look.
+ * Six pips orient along the tile's long axis (2 rows of 3 when horizontal, 2 columns of 3 when vertical).
+ */
+private fun DrawScope.drawPipFace(
+    origin: Offset,
+    faceSize: Size,
+    value: Int,
+    horizontalTile: Boolean,
+    alpha: Float,
+) {
+    if (value <= 0) return
+    val minSide = minOf(faceSize.width, faceSize.height)
+    val cx = origin.x + faceSize.width / 2f
+    val cy = origin.y + faceSize.height / 2f
+    val spread = minSide * 0.255f
+    val pipRadius = (minSide * 0.095f).coerceIn(1.7f, 6.2f)
+
+    val coords: List<Offset> = when (value) {
+        1 -> listOf(Offset(cx, cy))
+        2 -> listOf(
+            Offset(cx - spread, cy - spread),
+            Offset(cx + spread, cy + spread),
+        )
+        3 -> listOf(
+            Offset(cx - spread, cy - spread),
+            Offset(cx, cy),
+            Offset(cx + spread, cy + spread),
+        )
+        4 -> listOf(
+            Offset(cx - spread, cy - spread),
+            Offset(cx + spread, cy - spread),
+            Offset(cx - spread, cy + spread),
+            Offset(cx + spread, cy + spread),
+        )
+        5 -> listOf(
+            Offset(cx - spread, cy - spread),
+            Offset(cx + spread, cy - spread),
+            Offset(cx, cy),
+            Offset(cx - spread, cy + spread),
+            Offset(cx + spread, cy + spread),
+        )
+        6 -> if (horizontalTile) {
+            listOf(
+                Offset(cx - spread, cy - spread),
+                Offset(cx, cy - spread),
+                Offset(cx + spread, cy - spread),
+                Offset(cx - spread, cy + spread),
+                Offset(cx, cy + spread),
+                Offset(cx + spread, cy + spread),
+            )
+        } else {
+            listOf(
+                Offset(cx - spread, cy - spread),
+                Offset(cx + spread, cy - spread),
+                Offset(cx - spread, cy),
+                Offset(cx + spread, cy),
+                Offset(cx - spread, cy + spread),
+                Offset(cx + spread, cy + spread),
+            )
+        }
+        else -> emptyList()
+    }
+
+    val pipColor = DominoPalette.PipInk.copy(alpha = alpha)
+    val sheenColor = DominoPalette.PipHighlight.copy(alpha = 0.35f * alpha)
+    for (p in coords) {
+        // Subtle lower-right ivory highlight rim suggesting a carved depression
+        drawCircle(
+            color = sheenColor,
+            radius = pipRadius * 1.08f,
+            center = Offset(p.x + pipRadius * 0.16f, p.y + pipRadius * 0.20f),
+        )
+        // Main obsidian carved pip
+        drawCircle(
+            color = pipColor,
+            radius = pipRadius,
+            center = p,
+        )
+    }
+}
+
+/**
+ * Draws a rich dark walnut & gold-filigree domino tile back (for opponent hands and boneyard).
+ */
+fun DrawScope.drawDominoTileBack(
+    topLeft: Offset,
+    tileSize: Size,
+    alpha: Float = 1f,
+) {
+    val w = tileSize.width
+    val h = tileSize.height
+    val shortSide = minOf(w, h)
+    val corner = CornerRadius(shortSide * 0.18f, shortSide * 0.18f)
+    val depth = (shortSide * 0.10f).coerceIn(1.2f, 3.5f)
+
+    // Drop shadow
+    drawRoundRect(
+        color = Color(0x55000000).copy(alpha = 0.45f * alpha),
+        topLeft = Offset(topLeft.x + 1.5f, topLeft.y + depth + 1.5f),
+        size = tileSize,
+        cornerRadius = corner,
+    )
+    // Rim thickness
+    drawRoundRect(
+        color = DominoPalette.TileBackRim.copy(alpha = alpha),
+        topLeft = Offset(topLeft.x, topLeft.y + depth),
+        size = tileSize,
+        cornerRadius = corner,
+    )
+    // Mahogany back face
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            listOf(DominoPalette.TileBackTop.copy(alpha = alpha), DominoPalette.TileBackMid.copy(alpha = alpha)),
+            startY = topLeft.y,
+            endY = topLeft.y + h,
+        ),
+        topLeft = topLeft,
+        size = tileSize,
+        cornerRadius = corner,
+    )
+    // Brass inlay border
+    val inset = (shortSide * 0.14f).coerceIn(1.5f, 3.5f)
+    drawRoundRect(
+        color = DominoPalette.GoldPrimary.copy(alpha = 0.55f * alpha),
+        topLeft = Offset(topLeft.x + inset, topLeft.y + inset),
+        size = Size((w - inset * 2f).coerceAtLeast(1f), (h - inset * 2f).coerceAtLeast(1f)),
+        cornerRadius = CornerRadius((shortSide * 0.10f).coerceAtLeast(1f), (shortSide * 0.10f).coerceAtLeast(1f)),
+        style = Stroke(width = 1f),
+    )
+    // Center brass crest diamond
+    val cx = topLeft.x + w / 2f
+    val cy = topLeft.y + h / 2f
+    val r = shortSide * 0.17f
+    drawCircle(
+        color = DominoPalette.GoldBright.copy(alpha = 0.65f * alpha),
+        radius = r * 0.55f,
+        center = Offset(cx, cy),
+    )
+}
+
+/**
+ * Draws an interactive ghost placement slot at either open end of the board chain.
+ */
+fun DrawScope.drawGhostDominoSlot(
+    topLeft: Offset,
+    slotSize: Size,
+    horizontal: Boolean,
+    selectedEnd: Boolean,
+    hovered: Boolean,
+    pulseAlpha: Float,
+    previewTile: TileDto? = null,
+    openPip: Int? = null,
+    attachOnFirstHalf: Boolean = true,
+) {
+    val shortSide = minOf(slotSize.width, slotSize.height)
+    val corner = CornerRadius(shortSide * 0.17f, shortSide * 0.17f)
+
+    val fillColor = when {
+        hovered -> DominoPalette.GoldBright.copy(alpha = 0.28f)
+        selectedEnd -> DominoPalette.GoldPrimary.copy(alpha = 0.16f + 0.08f * pulseAlpha)
+        else -> DominoPalette.EmeraldBright.copy(alpha = 0.10f + 0.06f * pulseAlpha)
+    }
+    val borderColor = when {
+        hovered -> DominoPalette.GoldHighlight
+        selectedEnd -> DominoPalette.GoldBright
+        else -> DominoPalette.EmeraldBright.copy(alpha = 0.78f)
+    }
+
+    drawRoundRect(
+        color = fillColor,
+        topLeft = topLeft,
+        size = slotSize,
+        cornerRadius = corner,
+    )
+    drawRoundRect(
+        color = borderColor,
+        topLeft = topLeft,
+        size = slotSize,
+        cornerRadius = corner,
+        style = Stroke(
+            width = if (hovered || selectedEnd) 2.2f else 1.5f,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 5f), 0f),
+        ),
+    )
+
+    // When hovering with a selected tile, show a crisp translucent ghost preview of that tile!
+    if (previewTile != null && (hovered || selectedEnd)) {
+        val (p1, p2) = orientPreviewPips(previewTile, openPip, attachOnFirstHalf)
+        drawDominoTile(
+            topLeft = topLeft,
+            tileSize = slotSize,
+            firstPip = p1,
+            secondPip = p2,
+            horizontal = horizontal,
+            selected = hovered,
+            alpha = if (hovered) 0.78f else 0.36f,
+        )
+    }
+}
+
+private fun orientPreviewPips(
+    tile: TileDto,
+    openPip: Int?,
+    attachOnFirstHalf: Boolean,
+): Pair<Int, Int> {
+    if (openPip == null) return tile.lowPip to tile.highPip
+    return when {
+        tile.lowPip == openPip -> if (attachOnFirstHalf) tile.lowPip to tile.highPip else tile.highPip to tile.lowPip
+        tile.highPip == openPip -> if (attachOnFirstHalf) tile.highPip to tile.lowPip else tile.lowPip to tile.highPip
+        else -> tile.lowPip to tile.highPip
+    }
+}
+
+/**
+ * Interactive vertical ivory domino tile in the player's hand tray.
+ * Smoothly lifts on hover and selection without moving the tile onto the board locally.
+ */
+@Composable
+fun DominoHandTile(
+    tile: TileDto,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tileWidth: Dp = 46.dp,
+    tileHeight: Dp = 90.dp,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+
+    val liftY by animateDpAsState(
+        targetValue = when {
+            selected -> (-12).dp
+            hovered && enabled -> (-6).dp
+            else -> 0.dp
+        },
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioMediumBouncy),
+    )
+    val dimAlpha by animateFloatAsState(if (enabled || selected) 1f else 0.72f)
+
+    Box(
+        modifier = modifier
+            .offset(y = liftY)
+            .size(width = tileWidth, height = tileHeight + 6.dp)
+            .alpha(dimAlpha)
+            .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick,
+            ),
+    ) {
+        Canvas(modifier = Modifier.size(width = tileWidth, height = tileHeight + 6.dp)) {
+            drawDominoTile(
+                topLeft = Offset(2f, 2f),
+                tileSize = Size(size.width - 4f, size.height - 10f),
+                firstPip = tile.lowPip,
+                secondPip = tile.highPip,
+                horizontal = false,
+                selected = selected,
+                hovered = hovered && enabled,
+            )
+        }
+    }
+}
+
+/**
+ * Miniature fanned domino tile-backs representing an opponent's hidden hand count.
+ */
+@Composable
+fun FannedTileBacks(
+    count: Int,
+    modifier: Modifier = Modifier,
+    height: Dp = 26.dp,
+) {
+    val shown = count.coerceIn(0, 7)
+    val canvasWidth = (22 + (shown.coerceAtLeast(1) - 1) * 9).dp
+    Canvas(modifier = modifier.size(width = canvasWidth, height = height)) {
+        if (shown == 0) return@Canvas
+        val tw = 13.dp.toPx()
+        val th = 22.dp.toPx()
+        val step = 8.dp.toPx()
+        val mid = (shown - 1) / 2f
+        for (i in 0 until shown) {
+            val angle = (i - mid) * 4.5f
+            val x = 3.dp.toPx() + i * step
+            val y = 2.dp.toPx() + kotlin.math.abs(i - mid) * 0.8f
+            rotate(degrees = angle, pivot = Offset(x + tw / 2f, y + th)) {
+                drawDominoTileBack(
+                    topLeft = Offset(x, y),
+                    tileSize = Size(tw, th),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Stacked 3D boneyard dominoes icon drawn on Canvas.
+ */
+@Composable
+fun BoneyardStackIcon(
+    count: Int,
+    modifier: Modifier = Modifier,
+) {
+    val layers = count.coerceIn(0, 4)
+    Canvas(modifier = modifier.size(width = 34.dp, height = 28.dp)) {
+        val tw = 24.dp.toPx()
+        val th = 14.dp.toPx()
+        if (layers == 0) {
+            drawRoundRect(
+                color = DominoPalette.FeltPinstripe.copy(alpha = 0.55f),
+                topLeft = Offset(4.dp.toPx(), 7.dp.toPx()),
+                size = Size(tw, th),
+                cornerRadius = CornerRadius(4f, 4f),
+                style = Stroke(width = 1.4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 4f), 0f)),
+            )
+        } else {
+            for (i in 0 until layers) {
+                val dx = i * 2.dp.toPx()
+                val dy = (layers - 1 - i) * 2.5.dp.toPx()
+                drawDominoTileBack(
+                    topLeft = Offset(2.dp.toPx() + dx, 2.dp.toPx() + dy),
+                    tileSize = Size(tw, th),
+                )
+            }
+        }
+    }
+}

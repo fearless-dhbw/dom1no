@@ -57,4 +57,7 @@ compose.desktop {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    System.getProperty("dom1no.screenshots.dir")?.let {
+        systemProperty("dom1no.screenshots.dir", it)
+    }
 }

@@ -7,6 +7,9 @@ import dom1no.shared.gameplay.TileDto
 /**
  * Positioned domino tile in virtual half-tile units (1u = half the length of a standard domino).
  * A horizontal tile has width = 2u, height = 1u; a vertical tile has width = 1u, height = 2u.
+ *
+ * [approachDx] / [approachDy] define the outward direction along the chain axis from which
+ * this tile slides into place when newly placed (parallel to its placement orientation).
  */
 data class BoardTilePlacement(
     val index: Int,
@@ -18,6 +21,8 @@ data class BoardTilePlacement(
     val horizontal: Boolean,
     val firstPip: Int, // left pip when horizontal, top pip when vertical
     val secondPip: Int, // right pip when horizontal, bottom pip when vertical
+    val approachDx: Float = 0f,
+    val approachDy: Float = 0f,
 ) {
     val left: Float get() = centerX - width / 2f
     val right: Float get() = centerX + width / 2f
@@ -251,6 +256,8 @@ private fun layoutBranch(
                 horizontal = false,
                 firstPip = firstPip,
                 secondPip = secondPip,
+                approachDx = 0f,
+                approachDy = verticalSign.toFloat(),
             )
             dir = -dir
             cursorX = if (dir == -1) (turnCenterX - 0.5f) - gap else (turnCenterX + 0.5f) + gap
@@ -259,10 +266,9 @@ private fun layoutBranch(
             justTurned = true
         } else if (justTurned && isDouble) {
             // A double immediately after a vertical turn tile sits horizontally (perpendicular to the turn)
-            // directly below (right branch) or above (left branch), extending cleanly into the new row.
-            val turnOuterX = if (dir == -1) cursorX + gap + 1f else cursorX - gap - 1f
-            val centerX = if (dir == -1) turnOuterX - 1f else turnOuterX + 1f
-            val nextCursorX = if (dir == -1) turnOuterX - 2f else turnOuterX + 2f
+            // directly centered below (right branch) or above (left branch) the turn tile, like 6|6 on a horizontal row.
+            val turnCenterX = if (dir == -1) cursorX + gap + 0.5f else cursorX - gap - 0.5f
+            val nextCursorX = if (dir == -1) turnCenterX - 1f else turnCenterX + 1f
             val doubleCenterY = if (verticalSign > 0) {
                 (rowY + 0.5f) + gap + 0.5f
             } else {
@@ -271,13 +277,15 @@ private fun layoutBranch(
             placements[index] = BoardTilePlacement(
                 index = index,
                 tile = tile,
-                centerX = centerX,
+                centerX = turnCenterX,
                 centerY = doubleCenterY,
                 width = 2f,
                 height = 1f,
                 horizontal = true,
                 firstPip = tile.leftPip,
                 secondPip = tile.rightPip,
+                approachDx = 0f,
+                approachDy = verticalSign.toFloat(),
             )
             rowY = doubleCenterY
             cursorX = nextCursorX
@@ -312,6 +320,8 @@ private fun layoutBranch(
                 horizontal = !isDouble,
                 firstPip = firstPip,
                 secondPip = secondPip,
+                approachDx = dir.toFloat(),
+                approachDy = 0f,
             )
             prevHalfH = h / 2f
             tilesOnRow++

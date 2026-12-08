@@ -398,6 +398,8 @@ fun DominoHandTile(
     isMyTurn: Boolean,
     playable: Boolean,
     beingDragged: Boolean,
+    invisible: Boolean = false,
+    onPositioned: (Offset) -> Unit = {},
     onClick: () -> Unit,
     onDragStart: (Offset) -> Unit,
     onDrag: (Offset) -> Unit,
@@ -407,7 +409,7 @@ fun DominoHandTile(
     tileWidth: Dp = 44.dp,
     tileHeight: Dp = 80.dp,
 ) {
-    val interactive = isMyTurn && playable
+    val interactive = isMyTurn && playable && !invisible
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     var tileOriginInRoot by remember { mutableStateOf(Offset.Zero) }
@@ -418,7 +420,7 @@ fun DominoHandTile(
 
     val liftY by animateDpAsState(
         targetValue = when {
-            beingDragged -> 0.dp
+            beingDragged || invisible -> 0.dp
             selected && interactive -> (-14).dp
             hovered && interactive -> (-7).dp
             isMyTurn && !playable -> 4.dp
@@ -426,7 +428,7 @@ fun DominoHandTile(
         },
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioMediumBouncy),
     )
-    val tileAlpha by animateFloatAsState(
+    val animatedAlpha by animateFloatAsState(
         when {
             beingDragged -> 0.22f
             isMyTurn && playable -> 1f
@@ -434,13 +436,18 @@ fun DominoHandTile(
             else -> 0.78f
         },
     )
+    val effectiveAlpha = if (invisible) 0f else animatedAlpha
 
     Box(
         modifier = modifier
-            .onGloballyPositioned { coords -> tileOriginInRoot = coords.positionInRoot() }
+            .onGloballyPositioned { coords ->
+                val p = coords.positionInRoot()
+                tileOriginInRoot = p
+                onPositioned(Offset(p.x + coords.size.width / 2f, p.y + coords.size.height / 2f))
+            }
             .offset(y = liftY)
             .size(width = tileWidth, height = tileHeight + 6.dp)
-            .alpha(tileAlpha)
+            .alpha(effectiveAlpha)
             .pointerHoverIcon(if (interactive) PointerIcon.Hand else PointerIcon.Default)
             .clickable(
                 interactionSource = interaction,

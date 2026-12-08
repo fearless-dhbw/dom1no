@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -482,11 +483,19 @@ private fun ActiveDominoTableView(
         selectedTile?.let { playableEndsByTile[it].orEmpty() }.orEmpty()
     }
 
-    // Coordinates for drag-and-drop and boneyard draw flights
+    // Coordinates for drag-and-drop and exact per-tile boneyard draw flights
     var rootOrigin by remember { mutableStateOf(Offset.Zero) }
     var boneyardCenterInRoot by remember { mutableStateOf(Offset(110f, 220f)) }
     var handRackCenterInRoot by remember { mutableStateOf(Offset(540f, 590f)) }
     var opponentBarCenterInRoot by remember { mutableStateOf(Offset(480f, 130f)) }
+    val handTileCentersInRoot = remember(match.matchId) { mutableStateMapOf<TileDto, Offset>() }
+
+    // Synchronously detect a newly drawn tile on its exact arrival frame to avoid any 1-frame flash
+    val incomingDrawnTile = if (match.ownHand.size > prevHand.size) {
+        match.ownHand.firstOrNull { it !in prevHand } ?: match.ownHand.lastOrNull()
+    } else null
+    val activeHiddenDrawnTile = incomingDrawnTile
+        ?: drawAnim?.takeIf { !it.toOpponent && drawProgress.value < 0.99f }?.drawnTile
 
     var draggedTile by remember { mutableStateOf<TileDto?>(null) }
     var dragPosInRoot by remember { mutableStateOf(Offset.Zero) }
@@ -658,13 +667,10 @@ private fun ActiveDominoTableView(
                     if (match.configuration != MatchConfigurationDto.FOUR_PLAYER_PARTNERSHIP) {
                         BoneyardHudPill(
                             boneyardCount = match.boneyardCount,
+                            onStackPositioned = { center -> boneyardCenterInRoot = center },
                             modifier = Modifier
                                 .align(Alignment.TopStart)
-                                .padding(10.dp)
-                                .onGloballyPositioned { coords ->
-                                    val p = coords.positionInRoot()
-                                    boneyardCenterInRoot = Offset(p.x + coords.size.width / 2f, p.y + coords.size.height / 2f)
-                                },
+                                .padding(10.dp),
                         )
                     }
 
@@ -712,8 +718,9 @@ private fun ActiveDominoTableView(
                 selectedTile = selectedTile,
                 selectedLegalEnds = selectedLegalEnds,
                 draggedTile = draggedTile,
-                hiddenDrawnTile = drawAnim?.takeIf { !it.toOpponent && drawProgress.value < 0.88f }?.drawnTile,
+                hiddenDrawnTile = activeHiddenDrawnTile,
                 onHandRackPositioned = { center -> handRackCenterInRoot = center },
+                onTilePositioned = { tile, center -> handTileCentersInRoot[tile] = center },
                 onSelectTile = { tile ->
                     audio.play(SoundEffect.TILE_SELECT)
                     onSelectTile(tile)
@@ -765,35 +772,45 @@ private fun ActiveDominoTableView(
             )
         }
 
-        // Boneyard draw flight overlay (flies smoothly from boneyard pile to hand rack or opponent)
+        // Boneyard draw flight overlay: arcs smoothly from boneyard to the exact target tile slot with 3D flip
         val activeDraw = drawAnim
         if (activeDraw != null && drawProgress.value < 1f) {
             val p = drawProgress.value
             val start = boneyardCenterInRoot - rootOrigin
-            val end = (if (activeDraw.toOpponent) opponentBarCenterInRoot else handRackCenterInRoot) - rootOrigin
-            val arcLift = kotlin.math.sin(p * kotlin.math.PI).toFloat() * -42f
+            val targetRoot = if (activeDraw.toOpponent) {
+                opponentBarCenterInRoot
+            } else {
+                activeDraw.drawnTile?.let { handTileCentersInRoot[it] } ?: handRackCenterInRoot
+            }
+            val end = targetRoot - rootOrigin
+            val arcLift = kotlin.math.sin(p * kotlin.math.PI).toFloat() * -48f
             val cur = Offset(
                 start.x + (end.x - start.x) * p,
                 start.y + (end.y - start.y) * p + arcLift,
             )
-            val baseW = with(density) { (if (activeDraw.toOpponent) 24.dp else 42.dp).toPx() }
-            val baseH = with(density) { (if (activeDraw.toOpponent) 44.dp else 78.dp).toPx() }
-            val scale = if (activeDraw.toOpponent) 0.75f + 0.15f * p else 0.58f + 0.42f * p
-            val w = baseW * scale
+            val baseW = with(density) { (if (activeDraw.toOpponent) 22.dp else 42.dp).toPx() }
+            val baseH = with(density) { (if (activeDraw.toOpponent) 40.dp else 78.dp).toPx() }
+            val scale = if (activeDraw.toOpponent) 0.72f + 0.16f * p else 0.56f + 0.44f * p
+            val tile = activeDraw.drawnTile
+            // Smooth horizontal flip squeeze centered at p = 0.46f when turning face-up for the local player
+            val flipScaleX = if (tile != null) {
+                val flipT = ((p - 0.28f) / 0.36f).coerceIn(0f, 1f)
+                kotlin.math.abs(kotlin.math.cos(flipT * kotlin.math.PI)).toFloat().coerceAtLeast(0.08f)
+            } else 1f
+            val w = baseW * scale * flipScaleX
             val h = baseH * scale
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val tl = Offset(cur.x - w / 2f, cur.y - h / 2f)
                 val sz = Size(w, h)
-                val tile = activeDraw.drawnTile
-                if (tile != null && p > 0.45f) {
+                if (tile != null && p >= 0.46f) {
                     drawDominoTile(
                         topLeft = tl,
                         tileSize = sz,
                         firstPip = tile.lowPip,
                         secondPip = tile.highPip,
                         horizontal = false,
-                        highlightAlpha = (1f - (p - 0.45f) / 0.55f).coerceIn(0f, 1f),
-                        elevatedShadow = true,
+                        highlightAlpha = ((1f - p) * 1.4f).coerceIn(0f, 0.85f),
+                        elevatedShadow = p < 0.92f,
                     )
                 } else {
                     drawDominoTileBack(topLeft = tl, tileSize = sz)
@@ -1024,6 +1041,7 @@ private fun OpponentSeatCard(
 @Composable
 private fun BoneyardHudPill(
     boneyardCount: Int,
+    onStackPositioned: (Offset) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -1035,7 +1053,13 @@ private fun BoneyardHudPill(
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BoneyardStackIcon(count = boneyardCount)
+        BoneyardStackIcon(
+            count = boneyardCount,
+            modifier = Modifier.onGloballyPositioned { coords ->
+                val p = coords.positionInRoot()
+                onStackPositioned(Offset(p.x + coords.size.width / 2f, p.y + coords.size.height / 2f))
+            },
+        )
         Column {
             BasicText("BONEYARD", style = DominoTypography.badge.copy(color = DominoPalette.GoldPrimary))
             BasicText(
@@ -1243,14 +1267,16 @@ private fun DominoBoardArena(
                             restTl.y - (scaledH - baseSz.height) / 2f + dropY,
                         ) to Size(scaledW, scaledH)
                     } else {
-                        // Opponent or Place-button glide from acting side + crisp settle onto the felt
-                        val startOffsetY = if (anim.fromOpponent) -96f else 88f
-                        val scale = 1f + 0.10f * rem
+                        // Slide parallel to the placement axis, approaching from the open outside end into the chain
+                        val slideDist = unitPx * 2.4f
+                        val dx = placed.approachDx * slideDist * rem
+                        val dy = placed.approachDy * slideDist * rem
+                        val scale = 1f + 0.08f * rem
                         val scaledW = baseSz.width * scale
                         val scaledH = baseSz.height * scale
                         Offset(
-                            restTl.x - (scaledW - baseSz.width) / 2f,
-                            restTl.y - (scaledH - baseSz.height) / 2f + startOffsetY * rem,
+                            restTl.x - (scaledW - baseSz.width) / 2f + dx,
+                            restTl.y - (scaledH - baseSz.height) / 2f + dy,
                         ) to Size(scaledW, scaledH)
                     }
                 } else {
@@ -1419,6 +1445,7 @@ private fun PlayerHandDock(
     draggedTile: TileDto?,
     hiddenDrawnTile: TileDto?,
     onHandRackPositioned: (Offset) -> Unit,
+    onTilePositioned: (TileDto, Offset) -> Unit,
     onSelectTile: (TileDto) -> Unit,
     onDragStart: (TileDto, Offset) -> Unit,
     onDrag: (Offset) -> Unit,
@@ -1553,7 +1580,9 @@ private fun PlayerHandDock(
                                 selected = selectedTile == tile,
                                 isMyTurn = state.canAct,
                                 playable = isPlayable,
-                                beingDragged = draggedTile == tile || hidingForDrawFlight,
+                                beingDragged = draggedTile == tile,
+                                invisible = hidingForDrawFlight,
+                                onPositioned = { center -> onTilePositioned(tile, center) },
                                 onClick = { onSelectTile(tile) },
                                 onDragStart = { pos -> onDragStart(tile, pos) },
                                 onDrag = onDrag,

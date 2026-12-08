@@ -152,6 +152,7 @@ class DominoBoardAndAudioTest {
         assertTrue(cornerDouble.horizontal, "Corner double 2|2 should be horizontal")
         assertEquals(2f, cornerDouble.width)
         assertEquals(1f, cornerDouble.height)
+        assertEquals(turn.centerX, cornerDouble.centerX, 0.001f, "Corner double should be centered on the turn tile like 6|6")
         assertTrue(
             cornerDouble.top > turn.bottom,
             "Corner double top (${cornerDouble.top}) should sit directly below turn bottom (${turn.bottom})",

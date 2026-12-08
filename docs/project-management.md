@@ -35,7 +35,7 @@ Select the server, **dom1no — Elaboration Scrum**, the **dom1no** project and 
 - **Person:** [actual time by work author](https://dom1no-dhbw.youtrack.cloud/reports/time/227-1).
 - **RUP workflow:** [actual time by workflow](https://dom1no-dhbw.youtrack.cloud/reports/time/227-2).
 - **Use case:** [DUC-01-only](https://dom1no-dhbw.youtrack.cloud/reports/time/227-3), [DUC-02-only](https://dom1no-dhbw.youtrack.cloud/reports/time/227-4) and [shared work](https://dom1no-dhbw.youtrack.cloud/reports/time/227-5). Shared work is reported separately so it is not counted twice.
-- **RUP phase:** the fourth required grouping is pending creation under [DOM-61](https://dom1no-dhbw.youtrack.cloud/issue/DOM-61); link the actual report once it exists.
+- **RUP phase:** [actual time by phase](https://dom1no-dhbw.youtrack.cloud/reports/time/227-6).
 - [Cumulative report](https://dom1no-dhbw.youtrack.cloud/reports/cumulativeFlow/563-0) — spent time grouped by RUP workflow; refreshing its data and colors remains under [DOM-61](https://dom1no-dhbw.youtrack.cloud/issue/DOM-61) and [DOM-57](https://dom1no-dhbw.youtrack.cloud/issue/DOM-57).
 
 The [Week 6 blog post](https://dom1no.nulkode.dev/2026/11/11/week-6-making-our-project-work-visible/) contains the demonstration evidence for planning, reports, IDE timing and Git integration.

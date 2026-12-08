@@ -75,12 +75,8 @@ fun legalEndsForTile(tile: TileDto, boardTiles: List<PlacedTileDto>): Set<BoardE
  * Computes a spatially stable, collision-free S-curve serpentine domino chain layout.
  *
  * The tile at [anchorIndex] (the opening root tile) stays fixed at (0, 0).
- * - Tiles to the right of [anchorIndex] grow rightward and bend DOWNWARD (+y) when reaching [halfRowSpan].
- * - Tiles to the left of [anchorIndex] grow leftward and bend UPWARD (-y) when reaching -[halfRowSpan].
- *
- * Because each branch grows outward from the fixed anchor into its own vertical half-plane,
- * placing a tile on either end NEVER shifts or reflows any previously placed tile, and the two
- * branches can never collide.
+ * - Tiles to the right of [anchorIndex] grow rightward and bend DOWNWARD (+y) when reaching halfRowSpan.
+ * - Tiles to the left of [anchorIndex] grow leftward and bend UPWARD (-y) when reaching -halfRowSpan.
  */
 fun computeBoardLayout(
     boardTiles: List<PlacedTileDto>,
@@ -150,7 +146,7 @@ fun computeBoardLayout(
         startCursorX = rootPlacement.right,
         startHalfH = rootH / 2f,
         initialDir = 1,
-        verticalSign = 1, // bends downward (+y)
+        verticalSign = 1,
         halfRowSpan = halfRowSpan,
         gap = gap,
         end = BoardEndDto.RIGHT,
@@ -165,7 +161,7 @@ fun computeBoardLayout(
         startCursorX = rootPlacement.left,
         startHalfH = rootH / 2f,
         initialDir = -1,
-        verticalSign = -1, // bends upward (-y)
+        verticalSign = -1,
         halfRowSpan = halfRowSpan,
         gap = gap,
         end = BoardEndDto.LEFT,
@@ -225,7 +221,6 @@ private fun layoutBranch(
     for (index in indices) {
         val tile = boardTiles[index]
         val isDouble = tile.leftPip == tile.rightPip
-        // Incoming pip touches previous tile; outgoing pip points toward the open end
         val incomingPip = if (end == BoardEndDto.RIGHT) tile.leftPip else tile.rightPip
         val outgoingPip = if (end == BoardEndDto.RIGHT) tile.rightPip else tile.leftPip
 
@@ -242,9 +237,9 @@ private fun layoutBranch(
                 turnBottom - 1.0f
             }
             val (firstPip, secondPip) = if (verticalSign > 0) {
-                incomingPip to outgoingPip // top touches previous, bottom exits
+                incomingPip to outgoingPip
             } else {
-                outgoingPip to incomingPip // bottom touches previous, top exits
+                outgoingPip to incomingPip
             }
             placements[index] = BoardTilePlacement(
                 index = index,
@@ -262,6 +257,33 @@ private fun layoutBranch(
             prevHalfH = 0.5f
             tilesOnRow = 0
             justTurned = true
+        } else if (justTurned && isDouble) {
+            // A double immediately after a vertical turn tile sits horizontally (perpendicular to the turn)
+            // directly below (right branch) or above (left branch), extending cleanly into the new row.
+            val turnOuterX = if (dir == -1) cursorX + gap + 1f else cursorX - gap - 1f
+            val centerX = if (dir == -1) turnOuterX - 1f else turnOuterX + 1f
+            val nextCursorX = if (dir == -1) turnOuterX - 2f else turnOuterX + 2f
+            val doubleCenterY = if (verticalSign > 0) {
+                (rowY + 0.5f) + gap + 0.5f
+            } else {
+                (rowY - 0.5f) - gap - 0.5f
+            }
+            placements[index] = BoardTilePlacement(
+                index = index,
+                tile = tile,
+                centerX = centerX,
+                centerY = doubleCenterY,
+                width = 2f,
+                height = 1f,
+                horizontal = true,
+                firstPip = tile.leftPip,
+                secondPip = tile.rightPip,
+            )
+            rowY = doubleCenterY
+            cursorX = nextCursorX
+            prevHalfH = 0.5f
+            tilesOnRow = 1
+            justTurned = false
         } else {
             val w = if (isDouble) 1f else 2f
             val h = if (isDouble) 2f else 1f
@@ -277,8 +299,8 @@ private fun layoutBranch(
             }
             val (firstPip, secondPip) = when {
                 isDouble -> incomingPip to outgoingPip
-                dir == 1 -> incomingPip to outgoingPip // left touches previous, right exits
-                else -> outgoingPip to incomingPip // right touches previous, left exits
+                dir == 1 -> incomingPip to outgoingPip
+                else -> outgoingPip to incomingPip
             }
             placements[index] = BoardTilePlacement(
                 index = index,
@@ -297,7 +319,6 @@ private fun layoutBranch(
         }
     }
 
-    // Place interactive ghost slot at the exact next position along this branch
     return if (exceedsLimit(2f)) {
         val turnCenterX = if (dir == 1) cursorX - 0.5f else cursorX + 0.5f
         val turnCenterY = if (verticalSign > 0) {
@@ -313,7 +334,7 @@ private fun layoutBranch(
             width = 1f,
             height = 2f,
             horizontal = false,
-            attachOnFirstHalf = (verticalSign > 0), // touches top if bending down, bottom if bending up
+            attachOnFirstHalf = (verticalSign > 0),
         )
     } else {
         val edgeGap = if (justTurned) 0f else gap

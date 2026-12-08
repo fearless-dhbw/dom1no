@@ -1,5 +1,11 @@
 package dom1no.client.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,6 +62,7 @@ import dom1no.client.social.FriendsViewModel
 import dom1no.client.social.SocialApiClient
 import dom1no.client.transport.MatchApiClient
 import dom1no.client.transport.MatchSocketClient
+import dom1no.client.ui.components.Dom1noWordmark
 import dom1no.client.ui.components.DominoEmblem
 import dom1no.client.ui.components.FriendsIcon
 import dom1no.client.ui.components.GameButton
@@ -88,40 +95,55 @@ fun Dom1noApp(
 
     CompositionLocalProvider(LocalGameAudio provides audio) {
         TabletopBackdrop(emeraldGlow = state.session == null) {
-            val session = state.session
-            if (session == null) {
-                AuthScreen(
-                    isSubmitting = state.isSubmitting,
-                    errorMessage = state.errorMessage,
-                    onLogin = viewModel::login,
-                    onRegister = viewModel::register,
-                )
-            } else {
-                val sessionScope = rememberCoroutineScope()
-                val socialApi = remember(session.token) { socialApiFactory(session.token) }
-                val matchViewModel = remember(session.token) {
-                    MatchViewModel(session, matchSocket, matchApi, sessionScope)
-                }
-                val friendsViewModel = remember(session.token) {
-                    FriendsViewModel(socialApi, sessionScope)
-                }
-                DisposableEffect(matchViewModel, friendsViewModel) {
-                    onDispose {
-                        matchViewModel.disconnect()
-                        friendsViewModel.clear()
-                    }
-                }
-                Column(modifier = Modifier.fillMaxSize()) {
-                    GameTopBar(
-                        username = session.player.username,
-                        activeTab = state.activeTab,
-                        onSelectTab = viewModel::selectTab,
-                        onLogout = viewModel::logout,
+            AnimatedContent(
+                targetState = state.session,
+                contentKey = { it?.token },
+                transitionSpec = {
+                    (fadeIn(tween(240)) + scaleIn(initialScale = 0.985f, animationSpec = tween(240)))
+                        .togetherWith(fadeOut(tween(160)))
+                },
+            ) { session ->
+                if (session == null) {
+                    AuthScreen(
+                        isSubmitting = state.isSubmitting,
+                        errorMessage = state.errorMessage,
+                        onLogin = viewModel::login,
+                        onRegister = viewModel::register,
                     )
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        when (state.activeTab) {
-                            AppTab.MATCH -> MatchScreen(session, matchViewModel, socialApi)
-                            AppTab.FRIENDS -> FriendsScreen(friendsViewModel)
+                } else {
+                    val sessionScope = rememberCoroutineScope()
+                    val socialApi = remember(session.token) { socialApiFactory(session.token) }
+                    val matchViewModel = remember(session.token) {
+                        MatchViewModel(session, matchSocket, matchApi, sessionScope)
+                    }
+                    val friendsViewModel = remember(session.token) {
+                        FriendsViewModel(socialApi, sessionScope)
+                    }
+                    DisposableEffect(matchViewModel, friendsViewModel) {
+                        onDispose {
+                            matchViewModel.disconnect()
+                            friendsViewModel.clear()
+                        }
+                    }
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        GameTopBar(
+                            username = session.player.username,
+                            activeTab = state.activeTab,
+                            onSelectTab = viewModel::selectTab,
+                            onLogout = viewModel::logout,
+                        )
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            AnimatedContent(
+                                targetState = state.activeTab,
+                                transitionSpec = {
+                                    fadeIn(tween(200)).togetherWith(fadeOut(tween(140)))
+                                },
+                            ) { tab ->
+                                when (tab) {
+                                    AppTab.MATCH -> MatchScreen(session, matchViewModel, socialApi)
+                                    AppTab.FRIENDS -> FriendsScreen(friendsViewModel)
+                                }
+                            }
                         }
                     }
                 }
@@ -163,10 +185,7 @@ internal fun GameTopBar(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     DominoEmblem(size = 26.dp)
-                    BasicText(
-                        text = "DOM1NO",
-                        style = DominoTypography.brandCompact,
-                    )
+                    Dom1noWordmark(height = 28.dp)
                 }
 
                 Row(
@@ -364,7 +383,7 @@ internal fun AuthScreen(
                 ) {
                     DominoEmblem(size = 42.dp)
                 }
-                BasicText(text = "DOM1NO", style = DominoTypography.displayLogo)
+                Dom1noWordmark(height = 52.dp)
             }
 
             GamePanel(

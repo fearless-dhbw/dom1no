@@ -131,6 +131,36 @@ class DominoBoardAndAudioTest {
     }
 
     @Test
+    fun `double tile immediately following a corner turn lays horizontally below the turn and aligns with the next tile`() {
+        val chain = listOf(
+            PlacedTileDto(6, 6),
+            PlacedTileDto(6, 1),
+            PlacedTileDto(1, 5),
+            PlacedTileDto(5, 2), // vertical corner-turn tile bending downward
+            PlacedTileDto(2, 2), // corner double
+            PlacedTileDto(2, 4), // continuation tile on the new row
+        )
+
+        val layout = computeBoardLayout(chain, maxRowUnits = 10.5f, anchorIndex = 0)
+        assertNoTileOverlap(layout.tiles, context = "corner-double chain")
+
+        val turn = layout.tiles[3]
+        val cornerDouble = layout.tiles[4]
+        val followUp = layout.tiles[5]
+
+        assertFalse(turn.horizontal, "Turn tile 5|2 should be vertical")
+        assertTrue(cornerDouble.horizontal, "Corner double 2|2 should be horizontal")
+        assertEquals(2f, cornerDouble.width)
+        assertEquals(1f, cornerDouble.height)
+        assertTrue(
+            cornerDouble.top > turn.bottom,
+            "Corner double top (${cornerDouble.top}) should sit directly below turn bottom (${turn.bottom})",
+        )
+        assertTrue(followUp.horizontal, "Tile following corner double should continue horizontally")
+        assertEquals(cornerDouble.centerY, followUp.centerY)
+    }
+
+    @Test
     fun `legalEndsForTile returns accurate attachment ends for empty, matching, and non-matching boards`() {
         // Empty board allows placement on either end
         assertEquals(

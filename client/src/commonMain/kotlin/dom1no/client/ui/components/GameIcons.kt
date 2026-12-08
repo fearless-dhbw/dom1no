@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dom1no.client.ui.theme.DominoPalette
@@ -75,7 +76,7 @@ fun DominoEmblem(modifier: Modifier = Modifier, size: Dp = 32.dp) {
                 strokeWidth = w * 0.04f,
                 cap = StrokeCap.Round,
             )
-            // Top half: 1 pip (center — "dom1no")
+            // Top half: 1 pip (center, for "dom1no")
             val pipR = tileW * 0.115f
             drawCircle(
                 color = DominoPalette.PipInk,
@@ -96,6 +97,227 @@ fun DominoEmblem(modifier: Modifier = Modifier, size: Dp = 32.dp) {
                 drawCircle(color = DominoPalette.PipInk, radius = pipR * 0.88f, center = pos)
             }
         }
+    }
+}
+
+/**
+ * Hand-lettered vector wordmark for "dom1no": expressive lowercase "dom",
+ * a towering slightly tilted "1" centerpiece, playful "no", and a confident
+ * sweeping underline swoosh anchoring "1no".
+ */
+@Composable
+fun Dom1noWordmark(modifier: Modifier = Modifier, height: Dp = 32.dp) {
+    Canvas(modifier = modifier.size(width = height * 2.75f, height = height)) {
+        val sx = size.width / 275f
+        val sy = size.height / 100f
+        fun x(u: Float) = u * sx
+        fun y(v: Float) = v * sy
+
+        val baseStroke = size.height * 0.056f
+        val accentStroke = size.height * 0.068f
+        val swooshStroke = size.height * 0.050f
+
+        val lettersPath = Path().apply {
+            // 'd': generous hand-drawn teardrop bowl rising into a tall slender looped ascender
+            moveTo(x(51f), y(53f))
+            cubicTo(
+                x(38f), y(49f),
+                x(12f), y(57f),
+                x(11f), y(75f),
+            )
+            cubicTo(
+                x(10.5f), y(86f),
+                x(21f), y(89f),
+                x(32f), y(79f),
+            )
+            cubicTo(
+                x(44f), y(68f),
+                x(50f), y(55f),
+                x(51.5f), y(40f),
+            )
+            cubicTo(
+                x(52.5f), y(28f),
+                x(53.5f), y(18f),
+                x(56.5f), y(18f),
+            )
+            cubicTo(
+                x(59.5f), y(18f),
+                x(59.5f), y(32f),
+                x(56.5f), y(52f),
+            )
+            cubicTo(
+                x(54.5f), y(65f),
+                x(55.5f), y(75f),
+                x(56.5f), y(83f),
+            )
+
+            // First 'o': slightly tilted organic oval
+            moveTo(x(84f), y(49.5f))
+            cubicTo(
+                x(74f), y(48.5f),
+                x(67f), y(56f),
+                x(68f), y(66f),
+            )
+            cubicTo(
+                x(69f), y(76f),
+                x(79f), y(80f),
+                x(88f), y(76.5f),
+            )
+            cubicTo(
+                x(96.5f), y(73f),
+                x(98.5f), y(62f),
+                x(94f), y(54f),
+            )
+            cubicTo(
+                x(91f), y(49.5f),
+                x(86.5f), y(48.5f),
+                x(82.5f), y(50.5f),
+            )
+
+            // 'm': double rounded arches with a jaunty lift on the trailing leg
+            moveTo(x(107f), y(51f))
+            quadraticTo(x(107.5f), y(62f), x(108.5f), y(73f))
+            cubicTo(
+                x(109f), y(59f),
+                x(115f), y(47f),
+                x(122f), y(47f),
+            )
+            cubicTo(
+                x(127.5f), y(47f),
+                x(128.5f), y(59f),
+                x(129f), y(71f),
+            )
+            cubicTo(
+                x(130f), y(57f),
+                x(135f), y(45.5f),
+                x(140.5f), y(45.5f),
+            )
+            cubicTo(
+                x(145.5f), y(45.5f),
+                x(147f), y(54f),
+                x(148f), y(63f),
+            )
+
+            // 'n': buoyant arch tucked beside the tall '1'
+            moveTo(x(197f), y(48f))
+            quadraticTo(x(199f), y(60.5f), x(201f), y(73f))
+            cubicTo(
+                x(202f), y(56f),
+                x(208.5f), y(42.5f),
+                x(215.5f), y(42.5f),
+            )
+            cubicTo(
+                x(221.5f), y(42.5f),
+                x(223.5f), y(55f),
+                x(224.5f), y(67f),
+            )
+
+            // Final 'o': compact closing oval
+            moveTo(x(249f), y(50f))
+            cubicTo(
+                x(240f), y(49f),
+                x(234.5f), y(56.5f),
+                x(235.5f), y(65.5f),
+            )
+            cubicTo(
+                x(236.5f), y(74.5f),
+                x(245f), y(77.5f),
+                x(253.5f), y(74.5f),
+            )
+            cubicTo(
+                x(261.5f), y(71.5f),
+                x(264f), y(61.5f),
+                x(260f), y(54f),
+            )
+            cubicTo(
+                x(257f), y(49.5f),
+                x(252.5f), y(49f),
+                x(248f), y(51f),
+            )
+        }
+
+        // Tall, sharp, slightly tilted '1' towering above the wordmark
+        val onePath = Path().apply {
+            moveTo(x(160f), y(42f))
+            quadraticTo(x(172f), y(27f), x(183f), y(8.5f))
+            quadraticTo(x(179.5f), y(44f), x(178f), y(79f))
+        }
+
+        // Confident underline swoosh beneath '1no', reaching slightly left under 'm'
+        val swooshPath = Path().apply {
+            moveTo(x(126f), y(84.5f))
+            cubicTo(
+                x(158f), y(80.5f),
+                x(204f), y(80.5f),
+                x(242f), y(83.5f),
+            )
+        }
+
+        val letterBrush = Brush.verticalGradient(
+            colors = listOf(
+                DominoPalette.GoldHighlight,
+                DominoPalette.GoldBright,
+                DominoPalette.GoldPrimary,
+            ),
+            startY = y(18f),
+            endY = y(88f),
+        )
+        val oneBrush = Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFFFFF4CC),
+                DominoPalette.GoldHighlight,
+                DominoPalette.GoldBright,
+            ),
+            startY = y(8f),
+            endY = y(82f),
+        )
+
+        val shadowColor = Color(0x8A080402)
+        val cap = StrokeCap.Round
+        val join = StrokeJoin.Round
+
+        // Soft dark drop shadow offset slightly down-right
+        translate(left = size.height * 0.028f, top = size.height * 0.036f) {
+            drawPath(
+                path = swooshPath,
+                color = shadowColor,
+                style = Stroke(width = swooshStroke * 1.12f, cap = cap, join = join),
+            )
+            drawPath(
+                path = lettersPath,
+                color = shadowColor,
+                style = Stroke(width = baseStroke * 1.12f, cap = cap, join = join),
+            )
+            drawPath(
+                path = onePath,
+                color = shadowColor,
+                style = Stroke(width = accentStroke * 1.12f, cap = cap, join = join),
+            )
+        }
+
+        // Brushed-gold underline swoosh and lowercase lettering
+        drawPath(
+            path = swooshPath,
+            brush = letterBrush,
+            style = Stroke(width = swooshStroke, cap = cap, join = join),
+        )
+        drawPath(
+            path = lettersPath,
+            brush = letterBrush,
+            style = Stroke(width = baseStroke, cap = cap, join = join),
+        )
+
+        // Subtle warm highlight aura + bolder, brighter centerpiece '1'
+        drawPath(
+            path = onePath,
+            color = DominoPalette.GoldBright.copy(alpha = 0.16f),
+            style = Stroke(width = accentStroke * 2.0f, cap = cap, join = join),
+        )
+        drawPath(
+            path = onePath,
+            brush = oneBrush,
+            style = Stroke(width = accentStroke, cap = cap, join = join),
+        )
     }
 }
 

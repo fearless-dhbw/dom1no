@@ -383,7 +383,7 @@ private fun NewTableCard(
                 }
             }
 
-            // Seated Players Strip (visual seat pills — zero raw UUIDs!)
+            // Seated Players Strip (visual seat pills, no raw UUIDs)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 BasicText("PLAYERS AT TABLE", style = DominoTypography.badge.copy(color = DominoPalette.TextMuted))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -536,7 +536,7 @@ private fun SeatChipRow(
                 )
             } else {
                 BasicText(
-                    text = "Seat $seatIndex — empty",
+                    text = "Seat $seatIndex (empty)",
                     style = DominoTypography.bodySmall.copy(color = DominoPalette.TextMuted),
                 )
             }

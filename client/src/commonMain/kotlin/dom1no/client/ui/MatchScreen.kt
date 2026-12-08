@@ -1,5 +1,7 @@
 package dom1no.client.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -10,6 +12,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,6 +31,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -91,6 +98,7 @@ import dom1no.client.ui.domino.FannedTileBacks
 import dom1no.client.ui.domino.GhostSlotPlacement
 import dom1no.client.ui.domino.computeBoardLayout
 import dom1no.client.ui.domino.drawDominoTile
+import dom1no.client.ui.domino.drawDominoTileBack
 import dom1no.client.ui.domino.drawGhostDominoSlot
 import dom1no.client.ui.domino.legalEndsForTile
 import dom1no.client.ui.theme.DominoPalette
@@ -183,37 +191,45 @@ internal fun MatchScreenContent(
 ) {
     MatchAudioEffects(state)
 
-    val match = state.match
-    if (match == null) {
-        MatchLobbyView(
-            session = session,
-            state = state,
-            socialApi = socialApi,
-            onConnect = onConnect,
-            onCreate = onCreate,
-        )
-    } else {
-        ActiveDominoTableView(
-            session = session,
-            state = state,
-            match = match,
-            onReconnect = { onConnect(match.matchId) },
-            onLeave = {
-                onDisconnect()
-                onLeaveMatch()
-            },
-            onSelectTile = onSelectTile,
-            onSelectEnd = onSelectEnd,
-            onPlace = onPlace,
-            onDraw = onDraw,
-            onPass = onPass,
-            onLeaveMatch = onLeaveMatch,
-        )
+    AnimatedContent(
+        targetState = state.match != null,
+        transitionSpec = {
+            (fadeIn(tween(240)) + scaleIn(initialScale = 0.985f, animationSpec = tween(240)))
+                .togetherWith(fadeOut(tween(160)))
+        },
+    ) { inMatch ->
+        val match = state.match
+        if (!inMatch || match == null) {
+            MatchLobbyView(
+                session = session,
+                state = state,
+                socialApi = socialApi,
+                onConnect = onConnect,
+                onCreate = onCreate,
+            )
+        } else {
+            ActiveDominoTableView(
+                session = session,
+                state = state,
+                match = match,
+                onReconnect = { onConnect(match.matchId) },
+                onLeave = {
+                    onDisconnect()
+                    onLeaveMatch()
+                },
+                onSelectTile = onSelectTile,
+                onSelectEnd = onSelectEnd,
+                onPlace = onPlace,
+                onDraw = onDraw,
+                onPass = onPass,
+                onLeaveMatch = onLeaveMatch,
+            )
+        }
     }
 }
 
 /**
- * Triggers crisp procedural tabletop sound cues when authoritative match snapshots change.
+ * Triggers procedural tabletop sound cues when authoritative match snapshots change.
  */
 @Composable
 private fun MatchAudioEffects(state: MatchUiState) {
@@ -260,11 +276,16 @@ private fun MatchAudioEffects(state: MatchUiState) {
 
             when {
                 justFinished -> {
-                    val myOutcome = match.result?.outcomes?.get(match.seatNumber)
-                    when (myOutcome) {
-                        ParticipantOutcomeDto.WIN -> audio.play(SoundEffect.MATCH_WIN)
-                        ParticipantOutcomeDto.LOSS -> audio.play(SoundEffect.MATCH_LOSS)
-                        ParticipantOutcomeDto.DRAW, null -> audio.play(SoundEffect.MATCH_DRAW)
+                    if (boardGrew) audio.play(SoundEffect.TILE_PLACE)
+                    // Let the winning tile settle before the celebration fanfare rings out
+                    launch {
+                        delay(880)
+                        val myOutcome = match.result?.outcomes?.get(match.seatNumber)
+                        when (myOutcome) {
+                            ParticipantOutcomeDto.WIN -> audio.play(SoundEffect.MATCH_WIN)
+                            ParticipantOutcomeDto.LOSS -> audio.play(SoundEffect.MATCH_LOSS)
+                            ParticipantOutcomeDto.DRAW, null -> audio.play(SoundEffect.MATCH_DRAW)
+                        }
                     }
                 }
                 boardGrew -> {
@@ -301,6 +322,12 @@ private fun MatchAudioEffects(state: MatchUiState) {
 private data class MoveAnimationState(
     val tileIndex: Int,
     val fromOpponent: Boolean,
+    val placedViaDrag: Boolean,
+)
+
+private data class DrawAnimationState(
+    val drawnTile: TileDto?, // non-null for local player's draw, null for opponent tile-back draw
+    val toOpponent: Boolean,
 )
 
 @Composable
@@ -321,22 +348,56 @@ private fun ActiveDominoTableView(
     val density = LocalDensity.current
     var hideResultOverlay by remember(match.matchId, match.status) { mutableStateOf(false) }
 
-    // Anchor index stays pinned to the root tile so LEFT placements never shift existing tiles!
+    // Give a brief breathing pause after the winning tile lands before animating in the Result Overlay.
+    // If the view opens already finished (e.g. static screenshot or reconnect), display immediately.
+    var prevStatus by remember(match.matchId) { mutableStateOf(match.status) }
+    var showResultOverlay by remember(match.matchId) { mutableStateOf(match.status == MatchStatusDto.FINISHED) }
+
+    LaunchedEffect(match.status) {
+        if (match.status == MatchStatusDto.FINISHED) {
+            if (prevStatus != MatchStatusDto.FINISHED) {
+                delay(920)
+            }
+            showResultOverlay = true
+        } else {
+            showResultOverlay = false
+        }
+        prevStatus = match.status
+    }
+
+    // Anchor index stays pinned to the root tile so LEFT placements never shift existing tiles
     var anchorIndex by remember(match.matchId) { mutableStateOf(match.boardTiles.size / 2) }
     var prevBoard by remember(match.matchId) { mutableStateOf(match.boardTiles) }
+    var prevHand by remember(match.matchId) { mutableStateOf(match.ownHand) }
     var prevActiveSeat by remember(match.matchId) { mutableStateOf(match.activeSeatNumber) }
     var prevHandCounts by remember(match.matchId) { mutableStateOf(match.handCounts) }
     var prevPasses by remember(match.matchId) { mutableStateOf(match.consecutivePasses) }
+    var pendingPlacedByDrag by remember(match.matchId) { mutableStateOf(false) }
 
-    // Smooth entry slide-in + warm fading golden glow for every newly placed tile (yours or opponents')
+    // Placement animation (top-to-bottom stamp when dragged; glide+stamp for button or opponent)
     var lastMoveAnim by remember(match.matchId) { mutableStateOf<MoveAnimationState?>(null) }
-    val slideProgress = remember(match.matchId) { Animatable(1f) }
+    val placeProgress = remember(match.matchId) { Animatable(1f) }
     val glowAlpha = remember(match.matchId) { Animatable(0f) }
 
-    // Brief auto-fading seat action indicator ("Played", "Drew", "Passed") for opponents
+    // Boneyard draw flight animation (flies from Boneyard pill to hand rack or opponent bar)
+    var drawAnim by remember(match.matchId) { mutableStateOf<DrawAnimationState?>(null) }
+    val drawProgress = remember(match.matchId) { Animatable(1f) }
+
+    // Brief auto-fading seat tag only for DREW / PASSED (no noisy PLAYED tag)
     var seatActionPill by remember(match.matchId) { mutableStateOf<Pair<Int, String>?>(null) }
 
-    LaunchedEffect(match.version, match.boardTiles, match.handCounts, match.consecutivePasses) {
+    // Only show PENDING banner if a network send actually takes longer than 450ms (prevents flicker)
+    var showSlowPending by remember { mutableStateOf(false) }
+    LaunchedEffect(state.action) {
+        if (state.action == ActionStatus.PENDING) {
+            delay(450)
+            showSlowPending = true
+        } else {
+            showSlowPending = false
+        }
+    }
+
+    LaunchedEffect(match.version, match.boardTiles, match.ownHand, match.handCounts, match.consecutivePasses) {
         val oldBoard = prevBoard
         val newBoard = match.boardTiles
         val actorSeat = prevActiveSeat
@@ -350,18 +411,31 @@ private fun ActiveDominoTableView(
                 anchorIndex += delta
             }
             val newIndex = if (prependedLeft) 0 else newBoard.lastIndex
-            lastMoveAnim = MoveAnimationState(tileIndex = newIndex, fromOpponent = isOpponentMove)
-            if (isOpponentMove) {
-                seatActionPill = actorSeat to "Played"
-            }
-            slideProgress.snapTo(0f)
+            val viaDrag = !isOpponentMove && pendingPlacedByDrag
+            pendingPlacedByDrag = false
+            lastMoveAnim = MoveAnimationState(
+                tileIndex = newIndex,
+                fromOpponent = isOpponentMove,
+                placedViaDrag = viaDrag,
+            )
+            placeProgress.snapTo(0f)
             glowAlpha.snapTo(1f)
             launch {
-                slideProgress.animateTo(1f, animationSpec = tween(340, easing = FastOutSlowInEasing))
+                val duration = if (viaDrag) 210 else 330
+                placeProgress.animateTo(1f, animationSpec = tween(duration, easing = FastOutSlowInEasing))
             }
             launch {
-                delay(450)
-                glowAlpha.animateTo(0f, animationSpec = tween(950, easing = LinearEasing))
+                delay(420)
+                glowAlpha.animateTo(0f, animationSpec = tween(900, easing = LinearEasing))
+            }
+        } else if (match.ownHand.size > prevHand.size) {
+            // Local player drew from the boneyard
+            val addedTile = match.ownHand.firstOrNull { it !in prevHand } ?: match.ownHand.lastOrNull()
+            drawAnim = DrawAnimationState(drawnTile = addedTile, toOpponent = false)
+            drawProgress.snapTo(0f)
+            launch {
+                drawProgress.animateTo(1f, animationSpec = tween(380, easing = FastOutSlowInEasing))
+                drawAnim = null
             }
         } else if (match.consecutivePasses > prevPasses && isOpponentMove) {
             seatActionPill = actorSeat to "Passed"
@@ -371,10 +445,17 @@ private fun ActiveDominoTableView(
                 match.handCounts[idx] > prevHandCounts[idx]
             ) {
                 seatActionPill = actorSeat to "Drew"
+                drawAnim = DrawAnimationState(drawnTile = null, toOpponent = true)
+                drawProgress.snapTo(0f)
+                launch {
+                    drawProgress.animateTo(1f, animationSpec = tween(360, easing = FastOutSlowInEasing))
+                    drawAnim = null
+                }
             }
         }
 
         prevBoard = newBoard
+        prevHand = match.ownHand
         prevActiveSeat = match.activeSeatNumber
         prevHandCounts = match.handCounts
         prevPasses = match.consecutivePasses
@@ -382,7 +463,7 @@ private fun ActiveDominoTableView(
 
     LaunchedEffect(seatActionPill) {
         if (seatActionPill != null) {
-            delay(2200)
+            delay(2000)
             seatActionPill = null
         }
     }
@@ -401,8 +482,12 @@ private fun ActiveDominoTableView(
         selectedTile?.let { playableEndsByTile[it].orEmpty() }.orEmpty()
     }
 
-    // Drag-and-drop state shared between hand rack and board arena
+    // Coordinates for drag-and-drop and boneyard draw flights
     var rootOrigin by remember { mutableStateOf(Offset.Zero) }
+    var boneyardCenterInRoot by remember { mutableStateOf(Offset(110f, 220f)) }
+    var handRackCenterInRoot by remember { mutableStateOf(Offset(540f, 590f)) }
+    var opponentBarCenterInRoot by remember { mutableStateOf(Offset(480f, 130f)) }
+
     var draggedTile by remember { mutableStateOf<TileDto?>(null) }
     var dragPosInRoot by remember { mutableStateOf(Offset.Zero) }
     var boardDropHitTester by remember { mutableStateOf<(Offset, Set<BoardEndDto>) -> BoardEndDto?>({ _, _ -> null }) }
@@ -426,12 +511,10 @@ private fun ActiveDominoTableView(
             ?: "Player ${match.activeSeatNumber}"
     }
 
-    // Only surface a banner when there is an actual failure, pending wait, or disconnection — never on normal play!
-    val showNoticeBanner = !state.connected || state.action in setOf(
+    val showNoticeBanner = !state.connected || showSlowPending || state.action in setOf(
         ActionStatus.REJECTED,
         ActionStatus.UNCONFIRMED,
         ActionStatus.NOT_SENT,
-        ActionStatus.PENDING,
     )
 
     Box(
@@ -445,7 +528,7 @@ private fun ActiveDominoTableView(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // 1. Slim Table Header Bar (mode, copy invite code, leave)
+            // 1. Slim Table Header Bar
             TableHeaderStrip(
                 match = match,
                 connected = state.connected,
@@ -454,9 +537,14 @@ private fun ActiveDominoTableView(
                 onShowResult = { hideResultOverlay = false },
             )
 
-            // 2. Opponent Seat HUD Strip
+            // 2. Opponent Seat HUD Strip (fixed 54.dp card height so turn changes NEVER shift the board!)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onGloballyPositioned { coords ->
+                        val p = coords.positionInRoot()
+                        opponentBarCenterInRoot = Offset(p.x + coords.size.width / 2f, p.y + coords.size.height / 2f)
+                    },
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -501,7 +589,6 @@ private fun ActiveDominoTableView(
                         .clip(RoundedCornerShape(12.dp))
                         .border(1.dp, DominoPalette.FeltPinstripe.copy(alpha = 0.55f), RoundedCornerShape(12.dp)),
                 ) {
-                    // Radial-lit emerald felt with gold tournament pinstripe
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         drawRect(
                             brush = Brush.radialGradient(
@@ -542,7 +629,7 @@ private fun ActiveDominoTableView(
                         )
                     }
 
-                    // Spatially Stable S-Curve Domino Board Arena
+                    // Constant padding so notice banners NEVER shift or resize the board canvas!
                     DominoBoardArena(
                         match = match,
                         anchorIndex = anchorIndex,
@@ -552,37 +639,35 @@ private fun ActiveDominoTableView(
                         selectedEnd = state.selectedEnd,
                         externalHoverEnd = dragHoverEnd,
                         lastMoveAnim = lastMoveAnim,
-                        slideProgress = slideProgress.value,
+                        placeProgress = placeProgress.value,
                         glowAlpha = glowAlpha.value,
                         onRegisterHitTester = { boardDropHitTester = it },
                         onGhostEndClick = { end ->
                             val tile = selectedTile ?: return@DominoBoardArena
                             if (end in playableEndsByTile[tile].orEmpty()) {
+                                pendingPlacedByDrag = false
                                 onSelectEnd(end)
                                 onPlace()
                             }
                         },
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(
-                                top = 16.dp,
-                                bottom = if (showNoticeBanner) 50.dp else 16.dp,
-                                start = 16.dp,
-                                end = 16.dp,
-                            ),
+                            .padding(horizontal = 16.dp, vertical = 18.dp),
                     )
 
-                    // Top-left Boneyard Stack HUD (only in modes that have a boneyard)
                     if (match.configuration != MatchConfigurationDto.FOUR_PLAYER_PARTNERSHIP) {
                         BoneyardHudPill(
                             boneyardCount = match.boneyardCount,
                             modifier = Modifier
                                 .align(Alignment.TopStart)
-                                .padding(10.dp),
+                                .padding(10.dp)
+                                .onGloballyPositioned { coords ->
+                                    val p = coords.positionInRoot()
+                                    boneyardCenterInRoot = Offset(p.x + coords.size.width / 2f, p.y + coords.size.height / 2f)
+                                },
                         )
                     }
 
-                    // Top-right Passes counter (only shown when > 0, i.e., when a block is building)
                     if (match.consecutivePasses > 0) {
                         StatusBadge(
                             text = if (match.consecutivePasses == 1) "1 PASS" else "${match.consecutivePasses} PASSES",
@@ -593,28 +678,29 @@ private fun ActiveDominoTableView(
                         )
                     }
 
-                    // Error / Offline / Unconfirmed notice banner — completely absent during normal play!
-                    if (showNoticeBanner) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                        ) {
-                            TableNoticeBanner(
-                                action = state.action,
-                                feedback = state.feedback,
-                                connected = state.connected,
-                                hasSnapshot = true,
-                                connecting = state.connecting,
-                                onReconnect = if (!state.connected) onReconnect else null,
-                            )
-                        }
+                    // Error / Offline / Unconfirmed notice overlay (never resizes the board)
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showNoticeBanner,
+                        enter = fadeIn(tween(180)),
+                        exit = fadeOut(tween(140)),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                    ) {
+                        TableNoticeBanner(
+                            action = state.action,
+                            feedback = state.feedback,
+                            connected = state.connected,
+                            hasSnapshot = true,
+                            connecting = state.connecting,
+                            onReconnect = if (!state.connected) onReconnect else null,
+                        )
                     }
                 }
             }
 
-            // 4. Bottom Carved Mahogany Player Hand Rack & Clean Action Bar
+            // 4. Bottom Carved Mahogany Player Hand Rack & Action Bar (fixed heights: zero vertical jump!)
             PlayerHandDock(
                 session = session,
                 state = state,
@@ -626,6 +712,8 @@ private fun ActiveDominoTableView(
                 selectedTile = selectedTile,
                 selectedLegalEnds = selectedLegalEnds,
                 draggedTile = draggedTile,
+                hiddenDrawnTile = drawAnim?.takeIf { !it.toOpponent && drawProgress.value < 0.88f }?.drawnTile,
+                onHandRackPositioned = { center -> handRackCenterInRoot = center },
                 onSelectTile = { tile ->
                     audio.play(SoundEffect.TILE_SELECT)
                     onSelectTile(tile)
@@ -650,6 +738,7 @@ private fun ActiveDominoTableView(
                     val dropEnd = dragHoverEnd
                     draggedTile = null
                     if (tile != null && dropEnd != null && state.canAct) {
+                        pendingPlacedByDrag = true
                         onSelectTile(tile)
                         onSelectEnd(dropEnd)
                         onPlace()
@@ -664,6 +753,7 @@ private fun ActiveDominoTableView(
                 },
                 onPlace = {
                     if (selectedTile != null && selectedLegalEnds.isNotEmpty()) {
+                        pendingPlacedByDrag = false
                         if (state.selectedEnd !in selectedLegalEnds) {
                             onSelectEnd(selectedLegalEnds.first())
                         }
@@ -673,6 +763,42 @@ private fun ActiveDominoTableView(
                 onDraw = onDraw,
                 onPass = onPass,
             )
+        }
+
+        // Boneyard draw flight overlay (flies smoothly from boneyard pile to hand rack or opponent)
+        val activeDraw = drawAnim
+        if (activeDraw != null && drawProgress.value < 1f) {
+            val p = drawProgress.value
+            val start = boneyardCenterInRoot - rootOrigin
+            val end = (if (activeDraw.toOpponent) opponentBarCenterInRoot else handRackCenterInRoot) - rootOrigin
+            val arcLift = kotlin.math.sin(p * kotlin.math.PI).toFloat() * -42f
+            val cur = Offset(
+                start.x + (end.x - start.x) * p,
+                start.y + (end.y - start.y) * p + arcLift,
+            )
+            val baseW = with(density) { (if (activeDraw.toOpponent) 24.dp else 42.dp).toPx() }
+            val baseH = with(density) { (if (activeDraw.toOpponent) 44.dp else 78.dp).toPx() }
+            val scale = if (activeDraw.toOpponent) 0.75f + 0.15f * p else 0.58f + 0.42f * p
+            val w = baseW * scale
+            val h = baseH * scale
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val tl = Offset(cur.x - w / 2f, cur.y - h / 2f)
+                val sz = Size(w, h)
+                val tile = activeDraw.drawnTile
+                if (tile != null && p > 0.45f) {
+                    drawDominoTile(
+                        topLeft = tl,
+                        tileSize = sz,
+                        firstPip = tile.lowPip,
+                        secondPip = tile.highPip,
+                        horizontal = false,
+                        highlightAlpha = (1f - (p - 0.45f) / 0.55f).coerceIn(0f, 1f),
+                        elevatedShadow = true,
+                    )
+                } else {
+                    drawDominoTileBack(topLeft = tl, tileSize = sz)
+                }
+            }
         }
 
         // Floating dragged 3D domino following pointer smoothly
@@ -694,8 +820,15 @@ private fun ActiveDominoTableView(
             }
         }
 
-        // 5. Celebratory Finished Match Result Overlay
-        if (match.status == MatchStatusDto.FINISHED && !hideResultOverlay) {
+        // 5. Animated Celebratory Finished Match Result Overlay (appears after brief breath room)
+        AnimatedVisibility(
+            visible = showResultOverlay && !hideResultOverlay && match.status == MatchStatusDto.FINISHED,
+            enter = fadeIn(tween(320)) + scaleIn(
+                initialScale = 0.90f,
+                animationSpec = tween(360, easing = FastOutSlowInEasing),
+            ),
+            exit = fadeOut(tween(180)),
+        ) {
             MatchResultOverlay(
                 match = match,
                 onLeaveMatch = onLeaveMatch,
@@ -748,7 +881,6 @@ private fun TableHeaderStrip(
                 tone = BadgeTone.GOLD,
                 icon = { tint -> TableIcon(tint, size = 11.dp) },
             )
-            // Compact invite-code copy button (no raw UUID wall!)
             GameButton(
                 text = if (copied) "Code Copied" else "Copy Table Code",
                 onClick = {
@@ -812,6 +944,7 @@ private fun OpponentSeatCard(
 
     Row(
         modifier = modifier
+            .height(54.dp)
             .clip(shape)
             .background(
                 Brush.verticalGradient(
@@ -823,7 +956,7 @@ private fun OpponentSeatCard(
                 ),
             )
             .border(if (isActive) 1.6.dp else 1.dp, borderColor, shape)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -838,7 +971,7 @@ private fun OpponentSeatCard(
                 accent = if (seat.teamNumber == 2) DominoPalette.SapphireBright else DominoPalette.GoldPrimary,
                 size = 30.dp,
             )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -859,22 +992,16 @@ private fun OpponentSeatCard(
                             tone = if (seat.teamNumber == 1) BadgeTone.GOLD else BadgeTone.SAPPHIRE,
                         )
                     }
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
                     if (isActive) {
                         StatusBadge(
                             text = "PLAYING",
                             tone = BadgeTone.GOLD,
                             icon = { tint -> CrownIcon(tint, size = 10.dp) },
                         )
-                    }
-                    if (recentAction != null) {
+                    } else if (recentAction != null) {
                         StatusBadge(
                             text = recentAction.uppercase(),
-                            tone = BadgeTone.EMERALD,
+                            tone = BadgeTone.AMBER,
                         )
                     }
                 }
@@ -930,7 +1057,7 @@ private fun DominoBoardArena(
     selectedEnd: BoardEndDto,
     externalHoverEnd: BoardEndDto?,
     lastMoveAnim: MoveAnimationState?,
-    slideProgress: Float,
+    placeProgress: Float,
     glowAlpha: Float,
     onRegisterHitTester: ((Offset, Set<BoardEndDto>) -> BoardEndDto?) -> Unit,
     onGhostEndClick: (BoardEndDto) -> Unit,
@@ -968,9 +1095,8 @@ private fun DominoBoardArena(
             )
         }
 
-        // Lazy-follow smooth camera: tiles stay rock-solid motionless on the felt until the chain
-        // actually nears the viewport margin, then smoothly eases to keep everything comfortably visible.
-        val maxUnitPx = with(density) { 32.dp.toPx() }
+        // Fixed-scale lazy camera initialized cleanly on first frame (never shifts unnecessarily!)
+        val maxUnitPx = with(density) { 30.dp.toPx() }
         val minUnitPx = with(density) { 12.dp.toPx() }
         val fitUnitPx = minOf(
             maxUnitPx,
@@ -978,33 +1104,44 @@ private fun DominoBoardArena(
             heightPx / layout.boundsHeight,
         ).coerceAtLeast(minUnitPx)
 
+        var camInitialized by remember(match.matchId) { mutableStateOf(false) }
         var camUnitTarget by remember(match.matchId) { mutableStateOf(fitUnitPx) }
-        var camOriginXTarget by remember(match.matchId) { mutableStateOf(widthPx / 2f) }
-        var camOriginYTarget by remember(match.matchId) { mutableStateOf(heightPx / 2f) }
+        var camOriginXTarget by remember(match.matchId) {
+            mutableStateOf((widthPx - layout.boundsWidth * fitUnitPx) / 2f - layout.minX * fitUnitPx)
+        }
+        var camOriginYTarget by remember(match.matchId) {
+            mutableStateOf((heightPx - layout.boundsHeight * fitUnitPx) / 2f - layout.minY * fitUnitPx)
+        }
 
         LaunchedEffect(layout, widthPx, heightPx) {
-            // Only shrink zoom when needed; never jitter zoom upward mid-game
+            if (!camInitialized) {
+                camUnitTarget = fitUnitPx
+                camOriginXTarget = (widthPx - layout.boundsWidth * fitUnitPx) / 2f - layout.minX * fitUnitPx
+                camOriginYTarget = (heightPx - layout.boundsHeight * fitUnitPx) / 2f - layout.minY * fitUnitPx
+                camInitialized = true
+                return@LaunchedEffect
+            }
             val nextUnit = minOf(camUnitTarget, fitUnitPx).coerceAtLeast(minUnitPx)
-                .let { if (match.boardTiles.size <= 1) fitUnitPx else it }
+            val zoomedOut = nextUnit < camUnitTarget - 0.5f
             camUnitTarget = nextUnit
 
-            val margin = 12f
+            val margin = 10f
             val screenMinX = camOriginXTarget + layout.minX * nextUnit
             val screenMaxX = camOriginXTarget + layout.maxX * nextUnit
             val screenMinY = camOriginYTarget + layout.minY * nextUnit
             val screenMaxY = camOriginYTarget + layout.maxY * nextUnit
 
-            if (screenMinX < margin || screenMaxX > widthPx - margin) {
+            if (zoomedOut || screenMinX < margin || screenMaxX > widthPx - margin) {
                 camOriginXTarget = (widthPx - layout.boundsWidth * nextUnit) / 2f - layout.minX * nextUnit
             }
-            if (screenMinY < margin || screenMaxY > heightPx - margin) {
+            if (zoomedOut || screenMinY < margin || screenMaxY > heightPx - margin) {
                 camOriginYTarget = (heightPx - layout.boundsHeight * nextUnit) / 2f - layout.minY * nextUnit
             }
         }
 
-        val unitPx by animateFloatAsState(camUnitTarget, animationSpec = tween(280, easing = FastOutSlowInEasing))
-        val originX by animateFloatAsState(camOriginXTarget, animationSpec = tween(280, easing = FastOutSlowInEasing))
-        val originY by animateFloatAsState(camOriginYTarget, animationSpec = tween(280, easing = FastOutSlowInEasing))
+        val unitPx by animateFloatAsState(camUnitTarget, animationSpec = tween(300, easing = FastOutSlowInEasing))
+        val originX by animateFloatAsState(camOriginXTarget, animationSpec = tween(300, easing = FastOutSlowInEasing))
+        val originY by animateFloatAsState(camOriginYTarget, animationSpec = tween(300, easing = FastOutSlowInEasing))
 
         fun ghostRect(slot: GhostSlotPlacement): Pair<Offset, Size> {
             val tl = Offset(originX + slot.left * unitPx, originY + slot.top * unitPx)
@@ -1014,7 +1151,7 @@ private fun DominoBoardArena(
 
         fun hitTestLocal(pos: Offset, allowedEnds: Set<BoardEndDto>): BoardEndDto? {
             if (!canAct || allowedEnds.isEmpty()) return null
-            val pad = 16f
+            val pad = 18f
             if (BoardEndDto.LEFT in allowedEnds) {
                 val (lTl, lSz) = ghostRect(layout.leftGhost)
                 if (pos.x in (lTl.x - pad)..(lTl.x + lSz.width + pad) &&
@@ -1030,7 +1167,6 @@ private fun DominoBoardArena(
             return null
         }
 
-        // Expose root-coordinate hit tester for drag-and-drop from the hand rack
         LaunchedEffect(arenaOriginInRoot, unitPx, originX, originY, layout, canAct) {
             onRegisterHitTester { rootPos, allowed ->
                 hitTestLocal(rootPos - arenaOriginInRoot, allowed)
@@ -1059,7 +1195,6 @@ private fun DominoBoardArena(
                     }
                 },
         ) {
-            // Draw ONLY legal ghost drop slots for the currently selected / dragged tile!
             if (showLeftGhost) {
                 val (leftTl, leftSz) = ghostRect(layout.leftGhost)
                 drawGhostDominoSlot(
@@ -1089,25 +1224,46 @@ private fun DominoBoardArena(
                 )
             }
 
-            // Draw placed tiles; smoothly animate the newest tile flying in from the acting player's side!
+            // Draw placed tiles with crisp top-to-bottom drop-down stamp (when dragged) or glide+drop
             for (placed in layout.tiles) {
                 val restTl = Offset(originX + placed.left * unitPx, originY + placed.top * unitPx)
-                val sz = Size(placed.width * unitPx, placed.height * unitPx)
-                val isNewest = lastMoveAnim?.tileIndex == placed.index
-                val drawTl = if (isNewest && slideProgress < 1f) {
-                    val startOffsetY = if (lastMoveAnim.fromOpponent) -110f else 110f
-                    Offset(restTl.x, restTl.y + startOffsetY * (1f - slideProgress))
+                val baseSz = Size(placed.width * unitPx, placed.height * unitPx)
+                val anim = lastMoveAnim
+                val isNewest = anim?.tileIndex == placed.index
+                val (drawTl, drawSz) = if (isNewest && placeProgress < 1f) {
+                    val rem = 1f - placeProgress
+                    if (anim.placedViaDrag) {
+                        // Top-to-bottom stamp onto the felt (tile is already at the slot!)
+                        val scale = 1f + 0.18f * rem
+                        val scaledW = baseSz.width * scale
+                        val scaledH = baseSz.height * scale
+                        val dropY = -14f * rem
+                        Offset(
+                            restTl.x - (scaledW - baseSz.width) / 2f,
+                            restTl.y - (scaledH - baseSz.height) / 2f + dropY,
+                        ) to Size(scaledW, scaledH)
+                    } else {
+                        // Opponent or Place-button glide from acting side + crisp settle onto the felt
+                        val startOffsetY = if (anim.fromOpponent) -96f else 88f
+                        val scale = 1f + 0.10f * rem
+                        val scaledW = baseSz.width * scale
+                        val scaledH = baseSz.height * scale
+                        Offset(
+                            restTl.x - (scaledW - baseSz.width) / 2f,
+                            restTl.y - (scaledH - baseSz.height) / 2f + startOffsetY * rem,
+                        ) to Size(scaledW, scaledH)
+                    }
                 } else {
-                    restTl
+                    restTl to baseSz
                 }
                 drawDominoTile(
                     topLeft = drawTl,
-                    tileSize = sz,
+                    tileSize = drawSz,
                     firstPip = placed.firstPip,
                     secondPip = placed.secondPip,
                     horizontal = placed.horizontal,
                     highlightAlpha = if (isNewest) glowAlpha else 0f,
-                    elevatedShadow = isNewest && slideProgress < 0.92f,
+                    elevatedShadow = isNewest && placeProgress < 0.85f,
                 )
             }
         }
@@ -1115,8 +1271,7 @@ private fun DominoBoardArena(
 }
 
 /**
- * Notice banner rendered ONLY when an error, rejection, pending wait, or connection loss occurs.
- * Never shown during ordinary confirmed play.
+ * Notice banner rendered only when an error, rejection, slow send, or connection loss occurs.
  */
 @Composable
 internal fun TableNoticeBanner(
@@ -1148,15 +1303,15 @@ internal fun TableNoticeBanner(
                 .replace("Hand and turn unchanged.", "")
                 .trim()
             action == ActionStatus.UNCONFIRMED && connected ->
-                "Reconnected — check the table to see if your last move went through."
+                "Reconnected. Check the table to see if your last move went through."
             action == ActionStatus.UNCONFIRMED ->
-                "Connection lost — your last move may not have gone through. Reconnect to sync."
+                "Connection lost. Your last move may not have gone through. Reconnect to sync."
             action == ActionStatus.NOT_SENT ->
-                feedback.ifBlank { "Not connected — move was not sent." }
+                feedback.ifBlank { "Not connected. Move was not sent." }
             action == ActionStatus.PENDING ->
                 "Sending move…"
             hasSnapshot && !connected ->
-                "Disconnected — table may be out of date."
+                "Disconnected. Table may be out of date."
             else -> feedback
         }
     }
@@ -1262,6 +1417,8 @@ private fun PlayerHandDock(
     selectedTile: TileDto?,
     selectedLegalEnds: Set<BoardEndDto>,
     draggedTile: TileDto?,
+    hiddenDrawnTile: TileDto?,
+    onHandRackPositioned: (Offset) -> Unit,
     onSelectTile: (TileDto) -> Unit,
     onDragStart: (TileDto, Offset) -> Unit,
     onDrag: (Offset) -> Unit,
@@ -1294,15 +1451,16 @@ private fun PlayerHandDock(
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Top row: Your Seat Card + Interactive Drag/Click Ivory Hand Rack
+        // Fixed 108.dp rack row so tile count changes or empty hand NEVER shift container height!
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(108.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(
                 modifier = Modifier
                     .widthIn(min = 144.dp, max = 176.dp)
+                    .height(92.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(DominoPalette.WalnutInput)
                     .border(
@@ -1311,7 +1469,7 @@ private fun PlayerHandDock(
                         RoundedCornerShape(10.dp),
                     )
                     .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -1355,10 +1513,15 @@ private fun PlayerHandDock(
                 )
             }
 
-            // Carved wooden tile rack
+            // Carved wooden tile rack (fixed height 108.dp)
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .height(108.dp)
+                    .onGloballyPositioned { coords ->
+                        val p = coords.positionInRoot()
+                        onHandRackPositioned(Offset(p.x + coords.size.width / 2f, p.y + coords.size.height / 2f))
+                    }
                     .clip(RoundedCornerShape(11.dp))
                     .background(
                         Brush.verticalGradient(
@@ -1366,13 +1529,11 @@ private fun PlayerHandDock(
                         ),
                     )
                     .border(1.dp, DominoPalette.WalnutBorderSoft, RoundedCornerShape(11.dp))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.BottomCenter,
             ) {
                 if (match.ownHand.isEmpty()) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 36.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         BasicText("Hand empty", style = DominoTypography.bodySmall)
                     }
                 } else {
@@ -1380,18 +1541,19 @@ private fun PlayerHandDock(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState())
-                            .padding(top = 18.dp, bottom = 4.dp),
+                            .padding(top = 18.dp, bottom = 5.dp),
                         horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         match.ownHand.forEach { tile ->
                             val isPlayable = playableEndsByTile[tile].orEmpty().isNotEmpty()
+                            val hidingForDrawFlight = hiddenDrawnTile == tile
                             DominoHandTile(
                                 tile = tile,
                                 selected = selectedTile == tile,
                                 isMyTurn = state.canAct,
                                 playable = isPlayable,
-                                beingDragged = draggedTile == tile,
+                                beingDragged = draggedTile == tile || hidingForDrawFlight,
                                 onClick = { onSelectTile(tile) },
                                 onDragStart = { pos -> onDragStart(tile, pos) },
                                 onDrag = onDrag,
@@ -1406,13 +1568,12 @@ private fun PlayerHandDock(
             }
         }
 
-        // Bottom action strip: clean contextual hint + Place / Draw / Pass (zero redundant open-end clutter!)
+        // Fixed 34.dp bottom action strip so hints or end pills NEVER shift container height!
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(34.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Left side: only show End picker when the selected tile can go on BOTH ends
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1441,13 +1602,12 @@ private fun PlayerHandDock(
                     )
                 } else if (state.canAct && !hasAnyPlayable) {
                     BasicText(
-                        text = if (canDraw) "No matching tile — draw from the boneyard." else "No matching tile — pass your turn.",
+                        text = if (canDraw) "No matching tile. Draw from the boneyard." else "No matching tile. Pass your turn.",
                         style = DominoTypography.bodySmall.copy(color = DominoPalette.AmberText),
                     )
                 }
             }
 
-            // Right side: crisp focused actions (no [5|2] bracket notation; no Draw in block mode!)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1598,134 +1758,134 @@ private fun MatchResultOverlay(
             accentBorder = accentColor,
             padding = PaddingValues(22.dp),
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(60.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                listOf(accentColor.copy(alpha = 0.35f), DominoPalette.WalnutDeep),
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(60.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(accentColor.copy(alpha = 0.35f), DominoPalette.WalnutDeep),
+                                ),
+                            )
+                            .border(2.dp, accentColor, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        TrophyIcon(accentColor, size = 30.dp)
+                    }
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        StatusBadge(text = eyebrow, tone = tone)
+                        BasicText(
+                            text = headline,
+                            style = DominoTypography.titleLarge.copy(
+                                color = DominoPalette.TextPrimary,
+                                fontSize = 20.sp,
+                                textAlign = TextAlign.Center,
                             ),
                         )
-                        .border(2.dp, accentColor, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    TrophyIcon(accentColor, size = 30.dp)
-                }
-
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    StatusBadge(text = eyebrow, tone = tone)
-                    BasicText(
-                        text = headline,
-                        style = DominoTypography.titleLarge.copy(
-                            color = DominoPalette.TextPrimary,
-                            fontSize = 20.sp,
-                            textAlign = TextAlign.Center,
-                        ),
-                    )
-                    if (subtitle.isNotBlank()) {
-                        BasicText(
-                            text = subtitle,
-                            style = DominoTypography.bodySmall.copy(textAlign = TextAlign.Center),
-                        )
+                        if (subtitle.isNotBlank()) {
+                            BasicText(
+                                text = subtitle,
+                                style = DominoTypography.bodySmall.copy(textAlign = TextAlign.Center),
+                            )
+                        }
                     }
-                }
 
-                WoodDivider()
+                    WoodDivider()
 
-                if (result != null) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        match.seats.sortedBy { it.seatNumber }.forEach { seat ->
-                            val outcome = result.outcomes[seat.seatNumber]
-                            val pips = result.remainingPips[seat.seatNumber]
-                            val isMe = seat.seatNumber == match.seatNumber
-                            val rowShape = RoundedCornerShape(9.dp)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(rowShape)
-                                    .background(
-                                        if (outcome == ParticipantOutcomeDto.WIN) Color(0x28D49D3B) else DominoPalette.WalnutInput,
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (outcome == ParticipantOutcomeDto.WIN) DominoPalette.GoldPrimary else DominoPalette.WalnutBorderSoft,
-                                        rowShape,
-                                    )
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
+                    if (result != null) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            match.seats.sortedBy { it.seatNumber }.forEach { seat ->
+                                val outcome = result.outcomes[seat.seatNumber]
+                                val pips = result.remainingPips[seat.seatNumber]
+                                val isMe = seat.seatNumber == match.seatNumber
+                                val rowShape = RoundedCornerShape(9.dp)
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    BasicText(
-                                        text = if (isMe) "${seat.displayName()} (You)" else seat.displayName(),
-                                        style = DominoTypography.titleSmall,
-                                    )
-                                    seat.teamNumber?.let { team ->
-                                        StatusBadge(
-                                            text = "TEAM $team",
-                                            tone = if (team == 1) BadgeTone.GOLD else BadgeTone.SAPPHIRE,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(rowShape)
+                                        .background(
+                                            if (outcome == ParticipantOutcomeDto.WIN) Color(0x28D49D3B) else DominoPalette.WalnutInput,
                                         )
-                                    }
-                                }
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        .border(
+                                            1.dp,
+                                            if (outcome == ParticipantOutcomeDto.WIN) DominoPalette.GoldPrimary else DominoPalette.WalnutBorderSoft,
+                                            rowShape,
+                                        )
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    if (pips != null) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
                                         BasicText(
-                                            text = "$pips pips",
-                                            style = DominoTypography.mono.copy(color = DominoPalette.TextSecondary),
+                                            text = if (isMe) "${seat.displayName()} (You)" else seat.displayName(),
+                                            style = DominoTypography.titleSmall,
                                         )
+                                        seat.teamNumber?.let { team ->
+                                            StatusBadge(
+                                                text = "TEAM $team",
+                                                tone = if (team == 1) BadgeTone.GOLD else BadgeTone.SAPPHIRE,
+                                            )
+                                        }
                                     }
-                                    if (outcome != null) {
-                                        StatusBadge(
-                                            text = outcome.name,
-                                            tone = when (outcome) {
-                                                ParticipantOutcomeDto.WIN -> BadgeTone.GOLD
-                                                ParticipantOutcomeDto.DRAW -> BadgeTone.SAPPHIRE
-                                                ParticipantOutcomeDto.LOSS -> BadgeTone.NEUTRAL
-                                            },
-                                        )
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        if (pips != null) {
+                                            BasicText(
+                                                text = "$pips pips",
+                                                style = DominoTypography.mono.copy(color = DominoPalette.TextSecondary),
+                                            )
+                                        }
+                                        if (outcome != null) {
+                                            StatusBadge(
+                                                text = outcome.name,
+                                                tone = when (outcome) {
+                                                    ParticipantOutcomeDto.WIN -> BadgeTone.GOLD
+                                                    ParticipantOutcomeDto.DRAW -> BadgeTone.SAPPHIRE
+                                                    ParticipantOutcomeDto.LOSS -> BadgeTone.NEUTRAL
+                                                },
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    GameButton(
-                        text = "View Board",
-                        onClick = onViewBoard,
-                        style = GameButtonStyle.WALNUT,
-                        modifier = Modifier.weight(1f),
-                    )
-                    GameButton(
-                        text = "Back to Lobby",
-                        onClick = onLeaveMatch,
-                        style = GameButtonStyle.GOLD,
-                        modifier = Modifier.weight(1.25f),
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        GameButton(
+                            text = "View Board",
+                            onClick = onViewBoard,
+                            style = GameButtonStyle.WALNUT,
+                            modifier = Modifier.weight(1f),
+                        )
+                        GameButton(
+                            text = "Back to Lobby",
+                            onClick = onLeaveMatch,
+                            style = GameButtonStyle.GOLD,
+                            modifier = Modifier.weight(1.25f),
+                        )
+                    }
                 }
             }
         }
     }
-}

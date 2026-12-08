@@ -213,7 +213,7 @@ private data class ButtonColors(
 )
 
 /**
- * Recessed leather & walnut input field with brass focus ring — replaces Material OutlinedTextField.
+ * Recessed leather & walnut input field with brass focus ring.
  */
 @Composable
 fun GameTextField(

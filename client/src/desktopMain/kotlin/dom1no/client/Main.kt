@@ -74,7 +74,7 @@ private fun PlayerWindow(serverUrl: String, index: Int, windowCount: Int, onClos
     Window(
         onCloseRequest = onClose,
         state = windowState,
-        title = "dom1no — Player ${index + 1}",
+        title = "dom1no | Player ${index + 1}",
     ) {
         Dom1noApp(
             viewModel = viewModel,

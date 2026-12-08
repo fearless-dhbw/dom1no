@@ -98,45 +98,53 @@ fun GameButton(
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
 
-    val (topColor, bottomColor, ledgeColor, borderColor, contentColor) = when (style) {
+    val (topColor, bottomColor, ledgeColor, borderColor, contentColor) = if (!enabled) {
+        ButtonColors(
+            top = DominoPalette.WalnutPanel,
+            bottom = DominoPalette.WalnutInput,
+            ledge = DominoPalette.WalnutDeep,
+            border = DominoPalette.WalnutBorderSoft,
+            content = DominoPalette.TextMuted,
+        )
+    } else when (style) {
         GameButtonStyle.GOLD -> ButtonColors(
-            top = if (hovered && enabled) DominoPalette.GoldHighlight else DominoPalette.GoldBright,
+            top = if (hovered) DominoPalette.GoldHighlight else DominoPalette.GoldBright,
             bottom = DominoPalette.GoldPrimary,
             ledge = DominoPalette.GoldDeep,
             border = DominoPalette.GoldHighlight.copy(alpha = 0.65f),
             content = DominoPalette.TextOnGold,
         )
         GameButtonStyle.EMERALD -> ButtonColors(
-            top = if (hovered && enabled) Color(0xFF34C47D) else DominoPalette.EmeraldBright,
+            top = if (hovered) Color(0xFF34C47D) else DominoPalette.EmeraldBright,
             bottom = DominoPalette.EmeraldPrimary,
             ledge = DominoPalette.EmeraldDeep,
             border = Color(0xFF7BE8B3).copy(alpha = 0.55f),
             content = DominoPalette.TextOnEmerald,
         )
         GameButtonStyle.WALNUT -> ButtonColors(
-            top = if (hovered && enabled) Color(0xFF422C1F) else DominoPalette.WalnutCard,
+            top = if (hovered) Color(0xFF422C1F) else DominoPalette.WalnutCard,
             bottom = DominoPalette.WalnutPanel,
             ledge = DominoPalette.WalnutDeep,
-            border = if (hovered && enabled) DominoPalette.GoldPrimary.copy(alpha = 0.7f) else DominoPalette.WalnutBorder,
+            border = if (hovered) DominoPalette.GoldPrimary.copy(alpha = 0.7f) else DominoPalette.WalnutBorder,
             content = DominoPalette.TextPrimary,
         )
         GameButtonStyle.DANGER -> ButtonColors(
-            top = if (hovered && enabled) DominoPalette.CrimsonBright else DominoPalette.CrimsonPrimary,
+            top = if (hovered) DominoPalette.CrimsonBright else DominoPalette.CrimsonPrimary,
             bottom = Color(0xFFA02B2B),
             ledge = DominoPalette.CrimsonDeep,
             border = DominoPalette.CrimsonBright.copy(alpha = 0.6f),
             content = Color(0xFFFFF5F5),
         )
         GameButtonStyle.GHOST -> ButtonColors(
-            top = if (hovered && enabled) Color(0x28F0C662) else Color(0x12FFFFFF),
-            bottom = if (hovered && enabled) Color(0x18D49D3B) else Color(0x08FFFFFF),
+            top = if (hovered) Color(0x28F0C662) else Color(0x12FFFFFF),
+            bottom = if (hovered) Color(0x18D49D3B) else Color(0x08FFFFFF),
             ledge = Color.Transparent,
-            border = if (hovered && enabled) DominoPalette.GoldPrimary.copy(alpha = 0.6f) else DominoPalette.WalnutBorderSoft,
+            border = if (hovered) DominoPalette.GoldPrimary.copy(alpha = 0.6f) else DominoPalette.WalnutBorderSoft,
             content = DominoPalette.TextSecondary,
         )
     }
 
-    val ledgeHeight = if (style == GameButtonStyle.GHOST) 0.dp else 3.dp
+    val ledgeHeight = if (style == GameButtonStyle.GHOST || !enabled) 0.dp else 3.dp
     val pressOffset by animateDpAsState(if (pressed && enabled) 2.dp else 0.dp)
     val shape = RoundedCornerShape(if (compact) 8.dp else 10.dp)
     val contentPadding = if (compact) {
@@ -147,7 +155,7 @@ fun GameButton(
 
     Box(
         modifier = modifier
-            .alpha(if (enabled) 1f else 0.44f)
+            .alpha(if (enabled) 1f else 0.72f)
             .padding(bottom = ledgeHeight)
             .drawBehind {
                 if (ledgeHeight > 0.dp) {

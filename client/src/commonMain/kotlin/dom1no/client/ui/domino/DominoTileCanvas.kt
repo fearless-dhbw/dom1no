@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -410,6 +411,10 @@ fun DominoHandTile(
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     var tileOriginInRoot by remember { mutableStateOf(Offset.Zero) }
+    val currentOnDragStart by rememberUpdatedState(onDragStart)
+    val currentOnDrag by rememberUpdatedState(onDrag)
+    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
+    val currentOnDragCancel by rememberUpdatedState(onDragCancel)
 
     val liftY by animateDpAsState(
         targetValue = when {
@@ -447,14 +452,14 @@ fun DominoHandTile(
                 if (!interactive) return@pointerInput
                 detectDragGestures(
                     onDragStart = { localOffset ->
-                        onDragStart(tileOriginInRoot + localOffset)
+                        currentOnDragStart(tileOriginInRoot + localOffset)
                     },
                     onDrag = { change, dragAmount ->
                         change.consume()
-                        onDrag(dragAmount)
+                        currentOnDrag(dragAmount)
                     },
-                    onDragEnd = onDragEnd,
-                    onDragCancel = onDragCancel,
+                    onDragEnd = { currentOnDragEnd() },
+                    onDragCancel = { currentOnDragCancel() },
                 )
             },
     ) {

@@ -11,8 +11,8 @@ This document records the official midterm test scope, strategy, environment, co
 
 Current implementation status in this branch:
 
-- DUC-02 backend and client integration path are implemented and automated.
-- DUC-01 behavior is documented in use-case, activity, and sequence artifacts, but no executable DUC-01 code/tests are present in this branch.
+- DUC-01 backend and client gameplay path are implemented and automated.
+- DUC-02 backend and client social path are implemented and automated.
 
 ## 3. Test strategy
 
@@ -35,7 +35,7 @@ Current implementation status in this branch:
 Run from repository root (`dom1no/`):
 
 ```sh
-./gradlew check
+./gradlew clean check
 ```
 
 Optional focused command for DUC-02 behavior tests:
@@ -46,41 +46,44 @@ Optional focused command for DUC-02 behavior tests:
 
 ## 6. Verified execution result
 
-- Command executed: `./gradlew check`
+- Command executed: `./gradlew clean check`
 - Final status: `BUILD SUCCESSFUL`
-- Build duration: `4s`
+- Build duration: `1m 15s`
+- Gradle summary: `29 actionable tasks: 29 executed`
 
 ## 7. Observed test metrics
 
 ### 7.1 Cucumber JVM feature tests
 
-- DUC-02 (`feature_classpath_DUC-02-send-friend-request.feature`): `12/12` passed
-- DUC-01: `0` executable feature tests in this branch
-- Cucumber total: `12/12` passed
+- DUC-01 (`DUC-01-play-domino-match.feature`): `17/17` passed
+- Breakdown: `7` direct scenarios + `10` scenario-outline example rows (`TEST-Examples-1..4.xml`)
+- DUC-02 (`DUC-02-send-friend-request.feature`): `12/12` passed
+- Cucumber total: `29/29` passed
 
 ### 7.2 JUnit 5 unit/integration tests
 
-- `:client` (`FriendsViewModelTest`, `JvmHttpSocialApiClientTest`): `5/5` passed
-- `:server` (`FriendControllerIntegrationTest`): `10/10` passed
-- `:shared`: no test cases discovered in this branch (`0`)
-- JUnit total: `15/15` passed
+- `:server`: `132/132` passed
+- `:client`: `35/35` passed
+- `:shared`: `4/4` passed
+- JUnit total: `171/171` passed
 
 ### 7.3 Overall automated suite
 
-- Total executed test cases: `27`
-- Total passed: `27`
+- Total executed test cases: `200`
+- Total passed: `200`
 - Total failed: `0`
 
 ## 8. Evidence links
 
-- Client HTML report: `client/build/reports/tests/test/index.html`
-- Server HTML report: `server/build/reports/tests/test/index.html`
-- DUC-02 Cucumber XML: `server/build/test-results/test/TEST-feature_classpath_DUC-02-send-friend-request.feature.xml`
-- Server integration XML: `server/build/test-results/test/TEST-dom1no.server.social.FriendControllerIntegrationTest.xml`
-- Client XML: `client/build/test-results/test/TEST-dom1no.client.social.FriendsViewModelTest.xml`
-- Client XML: `client/build/test-results/test/TEST-dom1no.client.social.JvmHttpSocialApiClientTest.xml`
+- DUC-01 feature specification: `docs/features/DUC-01-play-domino-match.feature`
+- DUC-02 feature specification: `docs/features/DUC-02-send-friend-request.feature`
+- Cucumber test wiring and execution notes: `server/src/cucumber/README.md`
+- Cucumber step definitions: `server/src/cucumber/kotlin`
+- Server unit/integration tests: `server/src/test/kotlin`
+- Client desktop tests: `client/src/desktopTest/kotlin`
+- Shared module tests: `shared/src/jvmTest/kotlin`
 
 ## 9. Notes and limitations
 
 - Docker must be running before executing server tests; otherwise Testcontainers cannot initialize PostgreSQL.
-- Midterm expectation examples that mention `29/29` (DUC-01 `17` + DUC-02 `12`) do not match this branch's implemented automated scope. The verified branch-specific evidence is `12/12` Cucumber and `27/27` total tests.
+- The `17` DUC-01 Cucumber count is split across one feature suite XML and four generated `Examples` XML suites produced by scenario outlines.

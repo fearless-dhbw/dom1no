@@ -36,6 +36,8 @@ Select the server, **dom1no — Elaboration Scrum**, the **dom1no** project and 
 - **RUP workflow:** [actual time by workflow](https://dom1no-dhbw.youtrack.cloud/reports/time/227-2).
 - **Use case:** [DUC-01-only](https://dom1no-dhbw.youtrack.cloud/reports/time/227-3), [DUC-02-only](https://dom1no-dhbw.youtrack.cloud/reports/time/227-4) and [shared work](https://dom1no-dhbw.youtrack.cloud/reports/time/227-5). Shared work is reported separately so it is not counted twice.
 - **RUP phase:** [actual time by phase](https://dom1no-dhbw.youtrack.cloud/reports/time/227-6).
-- [Cumulative report](https://dom1no-dhbw.youtrack.cloud/reports/cumulativeFlow/563-0) — spent time grouped by RUP workflow; refreshing its data and colors remains under [DOM-61](https://dom1no-dhbw.youtrack.cloud/issue/DOM-61) and [DOM-57](https://dom1no-dhbw.youtrack.cloud/issue/DOM-57).
+- [Cumulative report](https://dom1no-dhbw.youtrack.cloud/reports/cumulativeFlow/563-0) — spent time grouped by RUP workflow; the report and dashboard were updated under [DOM-61](https://dom1no-dhbw.youtrack.cloud/issue/DOM-61) and [DOM-57](https://dom1no-dhbw.youtrack.cloud/issue/DOM-57).
+
+For a concrete estimate-versus-actual example, [DOM-60](https://dom1no-dhbw.youtrack.cloud/issue/DOM-60) recorded 5h 16m against a 2h 30m estimate for the redesigned gameplay UI. Use the live reports above for team totals: recorded time and estimates change as work continues. The Phase and RUP Workflow fields explain *where* effort was spent; they do not prove that every hour of project work was captured.
 
 The [Week 6 blog post](https://dom1no.nulkode.dev/2026/11/11/week-6-making-our-project-work-visible/) contains the demonstration evidence for planning, reports, IDE timing and Git integration.

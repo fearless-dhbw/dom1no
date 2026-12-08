@@ -1,6 +1,6 @@
 @startuml architecture-class-diagram
 !pragma layout smetana
-title DOM1NO — Architectural Class Diagram (Implemented DUC-01 + DUC-02, Marked MVVM & Controller-Service-Repository Regions)
+title DOM1NO — Architectural Class Diagram (Implemented DUC-01 + DUC-02, MVVM and Controller-Service-Repository Regions)
 top to bottom direction
 hide circle
 skinparam shadowing false
@@ -12,7 +12,14 @@ skinparam ranksep 38
 
 package "Client — View (:client, Compose Multiplatform)" as PkgView #E8F1FD {
   class Dom1noApp <<composable>> {
-    + Dom1noApp(viewModel: FriendsViewModel): void
+    + Dom1noApp(appViewModel: AppViewModel): void
+  }
+
+  class MatchScreen <<composable>> {
+    - uiState: MatchUiState
+    + onSelectTile(tile: TileDto, end: BoardEnd): void
+    + onDrawRequested(): void
+    + onPassRequested(): void
   }
 
   class FriendsScreen <<composable>> {
@@ -24,6 +31,20 @@ package "Client — View (:client, Compose Multiplatform)" as PkgView #E8F1FD {
 }
 
 package "Client — ViewModel (:client, MVVM)" as PkgVM #FFF4E5 {
+  class AppViewModel {
+    - activeTab: AppTab
+    + selectMatch(): void
+    + selectFriends(): void
+  }
+
+  class MatchViewModel {
+    - state: StateFlow<MatchUiState>
+    + connect(matchId: UUID): void
+    + submitPlacement(tile: TileDto, end: BoardEnd): void
+    + submitDraw(): void
+    + submitPass(): void
+  }
+
   class FriendsViewModel {
     - state: StateFlow<FriendsUiState>
     + onQueryChanged(query: String): void
@@ -34,15 +55,19 @@ package "Client — ViewModel (:client, MVVM)" as PkgVM #FFF4E5 {
 }
 
 package "Client — Model / Transport (:client + :shared)" as PkgTransport #EAF7EE {
-  interface SocialApiClient <<interface>> {
-    + searchPlayers(query: String): PlayerSearchResponse
-    + sendFriendRequest(body: CreateFriendRequest): SendFriendRequestResponse
-    + pendingRequests(): FriendRequestListResponse
+  class MatchSocketClient {
+    - endpointUrl: String
+    + connect(matchId: UUID, token: String): void
+    + sendCommand(cmd: MatchCommand): void
+    + receiveUpdates(): Flow<MatchStateMessage>
   }
 
-  class JvmHttpSocialApiClient {
-    - baseUrl: String
-    - httpClient: HttpClient
+  interface MatchApiClient <<interface>> {
+    + createMatch(req: CreateMatchRequest): CreateMatchResponse
+    + joinMatch(req: JoinMatchRequest): JoinMatchResponse
+  }
+
+  interface HttpSocialApiClient <<interface>> {
     + searchPlayers(query: String): PlayerSearchResponse
     + sendFriendRequest(body: CreateFriendRequest): SendFriendRequestResponse
     + pendingRequests(): FriendRequestListResponse
@@ -50,6 +75,21 @@ package "Client — Model / Transport (:client + :shared)" as PkgTransport #EAF7
 }
 
 package "Server — Controller (:server, Spring Web)" as PkgCtrl #FFF4E5 {
+  class AuthController {
+    + register(req: RegisterRequest): RegisterResponse
+    + login(req: LoginRequest): LoginResponse
+  }
+
+  class MatchController {
+    + createMatch(actor: PlayerPrincipal, req: CreateMatchRequest): CreateMatchResponse
+    + joinMatch(actor: PlayerPrincipal, req: JoinMatchRequest): JoinMatchResponse
+  }
+
+  class MatchWebSocketHandler {
+    + onCommand(actor: PlayerPrincipal, cmd: MatchCommand): void
+    + pushState(matchId: UUID): void
+  }
+
   class FriendController {
     + searchPlayers(actor: PlayerPrincipal, query: String): PlayerSearchResponse
     + sendRequest(actor: PlayerPrincipal, body: CreateFriendRequest): ResponseEntity
@@ -59,11 +99,60 @@ package "Server — Controller (:server, Spring Web)" as PkgCtrl #FFF4E5 {
 }
 
 package "Server — Service & Authoritative Domain Model (:server)" as PkgService #EAF7EE {
+  class AuthService {
+    + register(username: String, password: String): RegisterResponse
+    + login(username: String, password: String): LoginResponse
+  }
+
+  class MatchGateway {
+    + createMatch(actorId: UUID, req: CreateMatchRequest): CreateMatchResponse
+    + joinMatch(actorId: UUID, req: JoinMatchRequest): JoinMatchResponse
+    + handleCommand(actorId: UUID, cmd: MatchCommand): void
+  }
+
+  class MatchService {
+    - activeMatches: Map<UUID, Match>
+    + startMatch(matchId: UUID): Match
+    + processPlacement(matchId: UUID, actorId: UUID, tile: Tile, end: BoardEnd): MoveOutcome
+    + processDraw(matchId: UUID, actorId: UUID): MoveOutcome
+    + processPass(matchId: UUID, actorId: UUID): MoveOutcome
+  }
+
   class FriendService {
     + searchByUsername(actorId: UUID, query: String): List<PlayerSummary>
     + sendRequest(senderId: UUID, recipientId: UUID): SendFriendRequestResponse
     + pendingRequests(actorId: UUID): FriendRequestListResponse
     + friendsOf(actorId: UUID): List<PlayerSummary>
+  }
+
+  class Match {
+    - matchId: UUID
+    - status: MatchStatus
+    + applyPlacement(seatIndex: Int, tile: Tile, end: BoardEnd): MoveOutcome
+    + drawUntilPlayable(seatIndex: Int): List<Tile>
+    + recordPass(seatIndex: Int): MoveOutcome
+  }
+
+  class Board {
+    - openLeft: Int?
+    - openRight: Int?
+    + canPlace(tile: Tile, end: BoardEnd): Boolean
+    + place(tile: Tile, end: BoardEnd): void
+  }
+
+  class Seat {
+    - seatNumber: Int
+    - hand: List<Tile>
+    + hasTile(tile: Tile): Boolean
+    + removeTile(tile: Tile): void
+    + remainingPips(): Int
+  }
+
+  class Tile <<value object>> {
+    - leftPip: Int
+    - rightPip: Int
+    + matches(endValue: Int): Boolean
+    + pipSum(): Int
   }
 
   class Player <<entity>> {
@@ -84,6 +173,11 @@ package "Server — Service & Authoritative Domain Model (:server)" as PkgServic
 }
 
 package "Server — Repository (:server, Spring Data JPA)" as PkgRepo #F2EEFA {
+  interface MatchOutcomeRepository <<interface>> {
+    + save(outcome: MatchOutcome): MatchOutcome
+    + findByMatchId(matchId: UUID): MatchOutcome?
+  }
+
   interface PlayerRepository <<interface>> {
     + findByUsername(username: String): Player?
     + findTop20ByUsernameContainingIgnoreCaseAndIdNotOrderByUsernameAsc(q: String, excludedId: UUID): List<Player>
@@ -108,18 +202,34 @@ package "Server — Repository (:server, Spring Data JPA)" as PkgRepo #F2EEFA {
 }
 
 ' Client MVVM relationships
-Dom1noApp "1" --> "1" FriendsViewModel : composes with
+Dom1noApp "1" --> "1" AppViewModel : composes with
+AppViewModel "1" --> "1" MatchViewModel : routes
+AppViewModel "1" --> "1" FriendsViewModel : routes
+MatchScreen "1" --> "1" MatchViewModel : observes
 FriendsScreen "1" --> "1" FriendsViewModel : observes
-FriendsViewModel "1" --> "1" SocialApiClient : calls
-JvmHttpSocialApiClient ..|> SocialApiClient
+MatchViewModel "1" --> "1" MatchSocketClient : sends via
+MatchViewModel "1" --> "1" MatchApiClient : calls
+FriendsViewModel "1" --> "1" HttpSocialApiClient : calls
 
 ' Cross-process transport dependencies
-SocialApiClient ..> FriendController : <<HTTP / Protobuf>>
+MatchApiClient ..> MatchController : <<HTTP / Protobuf>>
+MatchSocketClient ..> MatchWebSocketHandler : <<WebSocket / Protobuf>>
+HttpSocialApiClient ..> FriendController : <<HTTP / Protobuf>>
 
 ' Server Controller -> Service
+AuthController "1" --> "1" AuthService : delegates
+MatchController "1" --> "1" MatchGateway : delegates
+MatchWebSocketHandler "1" --> "1" MatchGateway : delegates
 FriendController "1" --> "1" FriendService : delegates
 
 ' Server Service -> Domain
+MatchGateway "1" --> "1" MatchService : coordinates
+MatchService "1" *-- "1" Match : owns
+Match "1" *-- "1" Board : owns
+Match "1" *-- "2..4" Seat : assigns
+Seat "1" --> "0..*" Tile : hand
+Board "1" --> "0..28" Tile : chain
+MatchService ..> Tile : validates
 FriendService ..> FriendRequest : validates / creates
 FriendService ..> Friendship : creates / removes
 
@@ -127,15 +237,15 @@ FriendRequest "0..*" --> "1" Player : sender
 FriendRequest "0..*" --> "1" Player : recipient
 Friendship "0..*" --> "2" Player : connects
 
-' Keep Repository cleanly below Domain entities
-Player -[hidden]-> PlayerRepository
-
 ' Server Service -> Repository
+MatchService --> MatchOutcomeRepository : persists
 FriendService --> PlayerRepository : queries
 FriendService --> FriendRequestRepository : persists
 FriendService --> FriendshipRepository : persists
+AuthService --> PlayerRepository : verifies
 
 ' Spring Data JPA inheritance (interface extends interface = Generalization)
+MatchOutcomeRepository --|> JpaRepo
 PlayerRepository --|> JpaRepo
 FriendRequestRepository --|> JpaRepo
 FriendshipRepository --|> JpaRepo
@@ -143,13 +253,13 @@ FriendshipRepository --|> JpaRepo
 legend bottom
   |= Region |= Architectural Role |
   | <#E8F1FD> Client — View | Declarative Compose Multiplatform UI screens |
-  | <#FFF4E5> ViewModel / Controller | Client state holder and Spring HTTP entry points |
-  | <#EAF7EE> Model / Service / Domain | Transport clients, service rules and JPA entities |
+  | <#FFF4E5> ViewModel / Controller | Client state holders and server HTTP/WebSocket entry points |
+  | <#EAF7EE> Model / Service / Domain | Transport clients, authoritative gameplay and social business rules |
   | <#F2EEFA> Repository | Spring Data JPA CRUD persistence contracts |
 endlegend
 
 note bottom
-Midterm implemented scope includes DUC-01 and DUC-02.
-DUC-01 gameplay flow is shown across architecture plus use-case/activity/sequence artifacts.
+This diagram covers both implemented use cases:
+DUC-01 gameplay and DUC-02 social flow.
 end note
 @enduml

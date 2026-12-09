@@ -2,13 +2,13 @@
 
 **Authors:** Darío, Sahil, Mohammed
 
-**Status:** Working specification; scope and game rules agreed on 9 November 2026. The application is not implemented.
+**Status:** Working specification; scope and game rules agreed on 9 November 2026. The Midterm build implements the two detailed use cases, playing a match (DUC-01) and sending a friend request (DUC-02). Public matchmaking, private rooms and friend chat remain planned Semester 2 goals.
 
 **Course:** Software Engineering I, DHBW
 
 ## 1. Purpose and scope
 
-dom1no lets people play a complete online domino game together. Players choose two-player individual, three-player individual, or four-player partnership play. They can find opponents publicly or enter a private room. Friend requests and friend chat support playing with people they know.
+dom1no lets people play a complete online domino game together. Players choose two-player individual, three-player individual, or four-player partnership play. In the Midterm build, a signed-in player creates a match with the registered participants' IDs in seat order; each participant connects using the match ID. Public matchmaking and private rooms are planned. Players can search for others, send friend requests and manage friendships; friend chat is also planned.
 
 The semester scope contains **five user goals, excluding login**:
 
@@ -28,7 +28,7 @@ Login is supporting access, not one of the five goals. Accepting a request and d
 
 ### How to use this specification
 
-Read the [game rules](game-rules.md) for the exact behavior, then the two detailed use cases for interactions and failure paths. Requirements below retain existing IDs so references remain meaningful; removed IDs are not reassigned. Section 7 separates unanswered choices from agreed behavior.
+Read the [game rules](game-rules.md) for the exact behavior, then the two detailed use cases for interactions and failure paths. Requirements below describe the intended semester product; the Midterm implementation covers DUC-01 and DUC-02, including account access and supporting friendship actions, but not the other three user goals. Existing IDs remain meaningful; removed IDs are not reassigned. Section 7 separates unanswered choices from agreed behavior.
 
 ## 2. Players and system boundary
 
@@ -143,9 +143,11 @@ The timing targets have not been measured or approved as release criteria. State
 
 ## 6. Verification and academic evidence
 
-The two [feature files](features/README.md) narrate expected outcomes for the detailed use cases. Their activity diagrams and wireframes show the same user goals. Most scenarios are not automated; a small in-memory search demonstration shows editor/framework integration, not application correctness. Implementing and executing application scenarios is later course work.
+Both [feature files](features/README.md) run as Cucumber JVM/JUnit Platform tests against the implemented use cases. The 17 DUC-01 examples exercise the production game service and rules across all three variants; two also exercise the desktop ViewModel and transport against a local server with controlled communication failures. DUC-02 scenarios exercise the Spring Boot friend-request implementation and require Docker/PostgreSQL. See the [DUC-01 acceptance guide](../server/src/cucumber/README.md) and [feature guide](features/README.md) for commands and coverage.
 
-For example, an illegal `6|6` placement against open ends 3 and 1 must produce feedback while preserving the hand, board and turn. A blocked comparison must distinguish pip totals from tile counts: `6|6` loses to `0|0` plus `1|1` in individual play. These examples give a reviewer an expected answer before any implementation exists.
+The activity diagrams and wireframes illustrate the goals; they are designs, not screenshots of the application. The [RUP Test Document](test-plan.md) records the verified test scope and results.
+
+For example, an illegal `6|6` placement against open ends 3 and 1 must produce feedback while preserving the hand, board and turn. A blocked comparison must distinguish pip totals from tile counts: `6|6` loses to `0|0` plus `1|1` in individual play. The rules and automated scenarios give a reviewer concrete expected results to check against the implementation.
 
 Sources for the academic structure are the course's Week 3 SRS, Week 4 Use Cases and Week 5 Feature File tasks. The exact SRS/Use Case templates and current whiteboard still need checking; this document does not claim verified template conformity. ISO/IEC/IEEE 29148:2018 and the [NASA requirement-writing guidance](https://www.nasa.gov/reference/appendix-c-how-to-write-a-good-requirement/) inform requirement wording, not a claim of standards certification.
 

@@ -11,6 +11,7 @@ This repository contains the Software Engineering I specification and design wor
 3. Detailed use cases: [Play a match](docs/use-cases/DUC-01-play-domino-match.md) and [Send a friend request](docs/use-cases/DUC-02-send-friend-request.md), with activities, wireframes and scenarios
 4. [Gherkin scenarios and IDE evidence](docs/features/README.md)
 5. [Software Architecture Document (SAD): stack, MVC/MVVM, UML and EER data model](docs/SAD.md)
+6. [RUP Test Document: strategy, environment and verified results](docs/test-plan.md)
 
 Only two of the five semester goals are detailed now. The [SRS open decisions](docs/SRS.md#7-open-decisions) distinguish remaining proposals from agreed behavior.
 
@@ -60,8 +61,8 @@ Use JDK 17+ and Docker Desktop. From this repository:
    ```
 
    Use `"3"` for three-player individual draw or `"4"` for partnership block. Omitting the argument opens one window. For a server on another host, prefix the command with `DOM1NO_SERVER_URL=http://HOST:8080` (use HTTPS outside local development).
-4. Register a different account in each window (username 3–32 characters; password at least 6), or sign in to existing accounts. Copy each **player ID** from the **Match** tab, or use the **Friends** tab to search players by username, send friend requests, and view incoming/outgoing pending requests.
-5. In one window choose the configuration, paste **all player IDs in seat order**, including your own, and select **Create match and connect**. Copy its displayed **Match ID** into each other window and select **Connect**. In partnership play, seats 1 & 3 oppose seats 2 & 4.
+4. Register a different account in each window (username 3–32 characters; password at least 6), or sign in to existing accounts. Use the **Friends** tab to search players by username, send friend requests, and view incoming/outgoing pending requests.
+5. In the window that will host, choose the configuration, find each other player by username under **Add player by username…** and add them to the open seats, then select **Start Match**. That window connects automatically and the table header offers **Copy Table Code**. Paste the code into each other window's **JOIN TABLE → Table Code** field and select **Join Table**. In partnership play, seats 1 & 3 oppose seats 2 & 4.
 6. Follow the **ACTIVE** seat indicator. On your turn, select a tile, choose its left/right board end and place it. Use **Draw** or **Pass** when appropriate; the server decides whether the action is legal. The board, hands, counts and result update from server messages.
 
 Controls are disabled until a server snapshot arrives, while awaiting confirmation, outside your turn and after the game ends. A send does not move tiles locally. **Rejected** means the server rejected the specific command; **not sent** means no send was attempted; **unconfirmed** means acceptance is unknown and the displayed snapshot may be stale. Reconnect requests fresh state without automatically retrying the move or claiming it succeeded. After a finished match, use **Leave finished match** to create another. Closing any player window exits the local multi-window session.

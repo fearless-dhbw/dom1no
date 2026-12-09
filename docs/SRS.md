@@ -145,7 +145,7 @@ The timing targets have not been measured or approved as release criteria. State
 
 Both [feature files](features/README.md) run as Cucumber JVM/JUnit Platform tests against the implemented use cases. The 17 DUC-01 examples exercise the production game service and rules across all three variants; two also exercise the desktop ViewModel and transport against a local server with controlled communication failures. DUC-02 scenarios exercise the Spring Boot friend-request implementation and require Docker/PostgreSQL. See the [DUC-01 acceptance guide](../server/src/cucumber/README.md) and [feature guide](features/README.md) for commands and coverage.
 
-The activity diagrams and wireframes illustrate the goals; they are designs, not screenshots of the application. The consolidated RUP Test Document is complete under [DOM-70](https://dom1no-dhbw.youtrack.cloud/issue/DOM-70) and awaits merge in [PR #11](https://github.com/fearless-dhbw/dom1no/pull/11).
+The activity diagrams and wireframes illustrate the goals; they are designs, not screenshots of the application. The [RUP Test Document](test-plan.md) records the verified test scope and results.
 
 For example, an illegal `6|6` placement against open ends 3 and 1 must produce feedback while preserving the hand, board and turn. A blocked comparison must distinguish pip totals from tile counts: `6|6` loses to `0|0` plus `1|1` in individual play. The rules and automated scenarios give a reviewer concrete expected results to check against the implementation.
 
